@@ -1,0 +1,1024 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Crate Digger</title>
+<meta name="description" content="Log your records by barcode, check what you own in the store, and keep a want list.">
+<meta name="theme-color" content="#b8461b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Crate Digger">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shrikhand&family=Karla:wght@400;600;800&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light;
+  --paper:#f1e3c6; --paper2:#e8d5b0; --card:#fbf3e2; --line:#d9c29a;
+  --ink:#2a1a10; --ink2:#6e523c; --ink3:#9a7d63;
+  --rust:#b8461b; --rust-d:#8f3311; --mustard:#e2a42e; --mustard-d:#b87f12;
+  --teal:#2c6c65; --teal-d:#1f514c; --plum:#7d3557;
+  --display:'Shrikhand', Georgia, serif;
+  --body:'Karla', -apple-system, system-ui, sans-serif;
+  --mono:'Courier Prime', 'Courier New', monospace;
+  --tabh:64px;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; color:var(--ink); font-family:var(--body); font-size:16px; line-height:1.4;
+  background-color:var(--paper);
+  background-image:
+    radial-gradient(rgba(110,82,60,.07) 1px, transparent 1.2px),
+    radial-gradient(rgba(110,82,60,.05) 1px, transparent 1.2px);
+  background-size:7px 7px, 11px 11px; background-position:0 0, 3px 5px;
+  min-height:100vh; padding-bottom:calc(var(--tabh) + env(safe-area-inset-bottom) + 16px);
+}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* header */
+.top{position:sticky;top:0;z-index:20;background:var(--rust);color:#fbf0dc;
+  padding:calc(env(safe-area-inset-top) + 10px) 16px 0;box-shadow:0 2px 0 rgba(0,0,0,.08)}
+.top-row{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:720px;margin:0 auto;padding-bottom:10px}
+.logo{font-family:var(--display);font-size:27px;line-height:1;letter-spacing:.3px;margin:0;font-weight:400;
+  text-shadow:2px 2px 0 var(--rust-d)}
+.logo small{display:block;font-family:var(--mono);font-size:11px;letter-spacing:2px;text-transform:uppercase;text-shadow:none;opacity:.85;margin-top:4px}
+.stripes{height:12px;margin:0 -16px;background:linear-gradient(var(--mustard) 0 33%, #e07a24 33% 66%, var(--rust-d) 66% 100%)}
+.add-btn{border:0;background:var(--mustard);color:var(--ink);font-weight:800;border-radius:999px;padding:9px 15px;
+  box-shadow:0 3px 0 var(--mustard-d);white-space:nowrap}
+.add-btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--mustard-d)}
+.add-btn[hidden]{display:none}
+
+main{max-width:720px;margin:0 auto;padding:16px}
+section[hidden]{display:none}
+h2{font-family:var(--display);font-weight:400;font-size:24px;margin:4px 0 10px;color:var(--rust-d)}
+h3{font-size:13px;letter-spacing:1.6px;text-transform:uppercase;margin:18px 0 8px;color:var(--ink2);font-family:var(--mono);font-weight:700}
+p{margin:6px 0}
+.muted{color:var(--ink2)}
+.small{font-size:14px}
+
+/* controls */
+.field{display:block;margin:0 0 12px}
+.field>span{display:block;font-family:var(--mono);font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--ink2);margin-bottom:4px}
+input[type=text],input[type=search],input:not([type]),select,textarea{
+  width:100%;border:2px solid var(--line);background:#fffaf0;border-radius:10px;padding:11px 12px;font-size:16px;outline:none;
+  -webkit-appearance:none;appearance:none}
+select{background-image:linear-gradient(45deg,transparent 50%,var(--ink2) 50%),linear-gradient(135deg,var(--ink2) 50%,transparent 50%);
+  background-position:calc(100% - 18px) 52%,calc(100% - 12px) 52%;background-size:6px 6px;background-repeat:no-repeat;padding-right:32px}
+input:focus,select:focus,textarea:focus{border-color:var(--teal)}
+textarea{min-height:80px;resize:vertical}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:12px;padding:12px 16px;font-weight:800;
+  background:var(--teal);color:#fbf3e2;box-shadow:0 3px 0 var(--teal-d);text-decoration:none;min-height:46px}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--teal-d)}
+.btn.rust{background:var(--rust);box-shadow:0 3px 0 var(--rust-d)}
+.btn.mustard{background:var(--mustard);color:var(--ink);box-shadow:0 3px 0 var(--mustard-d)}
+.btn.plain{background:transparent;color:var(--ink);box-shadow:none;border:2px solid var(--line)}
+.btn.danger{background:transparent;color:var(--rust-d);box-shadow:none;border:2px solid #e2b39e}
+.btn.block{display:flex;width:100%}
+.btn[disabled]{opacity:.5}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.btns .btn{flex:1 1 140px}
+.linkbtn{background:none;border:0;padding:4px 0;color:var(--teal-d);font-weight:800;text-decoration:underline;text-underline-offset:3px}
+
+.toolbar{display:flex;gap:8px;margin-bottom:10px}
+.toolbar input{flex:1}
+.toolbar select{width:auto;flex:0 0 auto}
+.count{font-family:var(--mono);font-size:13px;color:var(--ink2);margin:0 2px 10px;letter-spacing:.5px}
+
+/* list rows */
+.list{list-style:none;margin:0;padding:0}
+.list li+li{margin-top:8px}
+.item{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:var(--card);border:2px solid var(--line);
+  border-radius:12px;padding:8px 10px 8px 8px;position:relative}
+.item:active{background:#f6ead0}
+.it{flex:1;min-width:0}
+.it b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it .t{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it small{display:block;color:var(--ink2);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--mono)}
+.sticker{flex:0 0 auto;align-self:flex-start;background:var(--mustard);color:var(--ink);font-family:var(--mono);font-weight:700;font-size:14px;
+  padding:4px 8px;border-radius:4px;transform:rotate(4deg);border:1.5px dashed rgba(42,26,16,.45);margin-top:2px}
+.sticker.none{background:#efe2c4;color:var(--ink2)}
+
+/* covers: a record peeks out of the sleeve when there is no art */
+.cov{flex:0 0 auto;position:relative;width:58px;height:58px;border-radius:4px;overflow:hidden;background:#20160f;
+  box-shadow:2px 2px 0 rgba(42,26,16,.18)}
+.cov.big{width:120px;height:120px}
+.disc{position:absolute;inset:0;background:
+  radial-gradient(circle, var(--paper) 0 3.5%, var(--lbl,#b8461b) 4% 29%, transparent 30%),
+  repeating-radial-gradient(circle, #1d140e 0 1.5px, #2d211a 2px 3px);border-radius:50%;transform:scale(.94)}
+.cov img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#20160f}
+.cov img.gone{display:none}
+
+.empty{text-align:center;padding:26px 14px;border:2px dashed var(--line);border-radius:14px;color:var(--ink2);background:rgba(251,243,226,.6)}
+.empty .big-disc{width:84px;height:84px;margin:0 auto 10px;position:relative}
+.empty .big-disc .disc{transform:none;--lbl:var(--mustard)}
+
+.banner{background:#fff5dc;border:2px solid var(--mustard);border-radius:12px;padding:10px 12px;margin-bottom:12px;display:flex;gap:10px;align-items:center}
+.banner p{margin:0;flex:1;font-size:14px}
+.banner .btn{min-height:38px;padding:8px 12px}
+
+/* dig */
+.dig-hero{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:16px;text-align:center}
+.scan-big{width:100%;min-height:64px;font-size:19px}
+.or{display:flex;align-items:center;gap:10px;margin:14px 0;color:var(--ink3);font-family:var(--mono);font-size:12px;letter-spacing:2px}
+.or:before,.or:after{content:"";flex:1;height:2px;background:var(--line)}
+.dig-form{display:flex;gap:8px}
+.dig-form input{flex:1}
+.dig-form .btn{min-height:auto}
+.result{margin-top:16px}
+.stamp{display:inline-block;font-family:var(--mono);font-weight:700;font-size:18px;letter-spacing:2px;text-transform:uppercase;
+  padding:6px 12px;border:3px solid currentColor;border-radius:6px;transform:rotate(-2deg);margin:4px 0 12px;background:rgba(255,250,240,.5)}
+.stamp.own{color:var(--teal)}
+.stamp.other{color:var(--plum)}
+.stamp.want{color:var(--mustard-d)}
+.stamp.new{color:var(--rust)}
+.stamp.unk{color:var(--ink2)}
+.rcard{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
+.rcard .head{display:flex;gap:12px;align-items:flex-start}
+.rcard .head .it b{white-space:normal}
+.rcard .head .it .t{white-space:normal;font-size:17px}
+.rcard .head .it small{white-space:normal}
+.compare{margin-top:10px}
+.compare-out{font-weight:800;margin-top:6px;min-height:1.4em}
+.compare-out.good{color:var(--teal-d)}
+.compare-out.bad{color:var(--rust-d)}
+.spinner{display:inline-block;width:18px;height:18px;border-radius:50%;vertical-align:-3px;
+  background:repeating-radial-gradient(circle,#1d140e 0 1px,#3a2a20 1.5px 2.5px);position:relative;animation:spin 1s linear infinite}
+.spinner:after{content:"";position:absolute;inset:6px;border-radius:50%;background:var(--rust)}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* more */
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.stat{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:10px 12px}
+.stat b{display:block;font-family:var(--display);font-weight:400;font-size:26px;color:var(--rust-d);line-height:1.1}
+.stat span{font-family:var(--mono);font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--ink2)}
+.decades{margin-top:10px}
+.dec{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:13px;margin:4px 0}
+.dec span:first-child{width:46px}
+.dec i{display:block;height:12px;background:var(--teal);border-radius:3px;min-width:3px}
+.panel{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:14px}
+details summary{cursor:pointer;font-weight:800;color:var(--teal-d);margin-top:10px}
+
+/* tabs: crate dividers */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--paper2);border-top:3px solid var(--ink);
+  padding:0 6px env(safe-area-inset-bottom);display:flex;justify-content:center}
+.tabs-in{display:flex;width:100%;max-width:720px;gap:4px;padding-top:6px}
+.tab{flex:1;border:0;background:transparent;border-radius:10px 10px 0 0;padding:6px 2px 8px;color:var(--ink2);
+  display:flex;flex-direction:column;align-items:center;gap:3px;font-family:var(--mono);font-size:12px;font-weight:700;letter-spacing:.5px;min-height:var(--tabh)}
+.tab svg{width:24px;height:24px}
+.tab[aria-selected=true]{background:var(--card);color:var(--rust-d);box-shadow:0 -2px 0 var(--rust) inset}
+.tab .dot{position:absolute}
+
+/* sheet */
+.veil{position:fixed;inset:0;background:rgba(42,26,16,.45);z-index:50;display:none}
+.veil.on{display:block}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:60;max-height:92vh;overflow:auto;-webkit-overflow-scrolling:touch;
+  background:var(--paper);border-radius:18px 18px 0 0;border-top:4px solid var(--rust);
+  padding:8px 16px calc(20px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .22s ease;visibility:hidden}
+.sheet.on{transform:none;visibility:visible}
+.sheet-in{max-width:680px;margin:0 auto}
+.grab{width:44px;height:5px;border-radius:3px;background:var(--line);margin:4px auto 10px}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sheet-head h2{margin:0}
+.x{border:0;background:var(--paper2);border-radius:999px;width:38px;height:38px;font-size:22px;line-height:1;color:var(--ink2);flex:0 0 auto}
+.menu-btn{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:var(--card);border:2px solid var(--line);
+  border-radius:12px;padding:14px;margin-top:10px}
+.menu-btn b{display:block;font-size:17px}
+.menu-btn span span{color:var(--ink2);font-size:14px}
+.menu-ico{width:44px;height:44px;flex:0 0 auto;border-radius:10px;display:grid;place-items:center;background:var(--teal);color:#fbf3e2}
+.menu-ico.r{background:var(--rust)}.menu-ico.m{background:var(--mustard);color:var(--ink)}
+.menu-ico svg{width:24px;height:24px}
+.form-cover{display:flex;gap:12px;align-items:center;margin:6px 0 14px}
+
+/* scanner */
+.scanner{position:fixed;inset:0;z-index:80;background:#120c08;color:#fbf3e2;display:none;flex-direction:column}
+.scanner.on{display:flex}
+.scan-top{padding:calc(env(safe-area-inset-top) + 12px) 16px 10px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.scan-top b{font-family:var(--display);font-weight:400;font-size:22px}
+.scan-top .x{background:rgba(255,255,255,.14);color:#fbf3e2}
+.vidwrap{position:relative;flex:1;overflow:hidden;background:#000}
+.vidwrap video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.guide{position:absolute;left:7.5%;right:7.5%;top:50%;height:min(36%,240px);transform:translateY(-50%);border-radius:14px;
+  box-shadow:0 0 0 2000px rgba(0,0,0,.45);border:3px solid var(--mustard)}
+.guide:after{content:"";position:absolute;left:8px;right:8px;top:50%;height:2px;background:rgba(226,164,46,.9);animation:sweep 1.6s ease-in-out infinite alternate}
+@keyframes sweep{from{transform:translateY(-60px)}to{transform:translateY(60px)}}
+.scan-msg{position:absolute;left:0;right:0;bottom:16px;text-align:center;padding:0 20px;font-weight:600;text-shadow:0 1px 3px #000}
+.scan-bottom{padding:12px 16px calc(16px + env(safe-area-inset-bottom));background:#1d140e}
+.scan-bottom .dig-form input{background:#2b2019;border-color:#4a3a2e;color:#fbf3e2}
+.scan-bottom .row-tools{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:14px;color:#d9c7aa}
+.torch{border:2px solid #4a3a2e;background:transparent;color:#fbf3e2;border-radius:999px;padding:6px 12px;font-weight:700}
+.torch[aria-pressed=true]{background:var(--mustard);color:var(--ink);border-color:var(--mustard)}
+
+.ask{position:fixed;inset:0;z-index:85;background:rgba(42,26,16,.55);display:none;align-items:center;justify-content:center;padding:20px}
+.ask.on{display:flex}
+.ask-box{background:var(--card);border:3px solid var(--ink);border-radius:16px;padding:18px;max-width:380px;width:100%;box-shadow:6px 6px 0 var(--rust)}
+.ask-box p{margin:0 0 6px;font-size:17px;font-weight:600}
+.toast{position:fixed;left:50%;bottom:calc(var(--tabh) + env(safe-area-inset-bottom) + 18px);transform:translate(-50%,20px);opacity:0;
+  background:var(--ink);color:#fbf3e2;padding:10px 16px;border-radius:999px;z-index:90;transition:.2s;pointer-events:none;max-width:90vw;text-align:center;font-weight:600}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.foot{font-size:13px;color:var(--ink2);margin-top:18px}
+.foot a,.panel a{color:var(--teal-d)}
+.item.wrap .it small{white-space:normal}
+@media (max-width:360px){ .row3{grid-template-columns:1fr 1fr} .logo{font-size:23px} }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-row">
+    <h1 class="logo">Crate Digger<small id="subTitle">Your record collection</small></h1>
+    <button class="add-btn" id="addBtn" data-act="addMenu">+ Add</button>
+  </div>
+  <div class="stripes"></div>
+</header>
+
+<main>
+  <!-- CRATE -->
+  <section id="v-crate" aria-labelledby="t-crate">
+    <div id="backupBanner"></div>
+    <div class="toolbar">
+      <label class="sr" for="crateSearch">Search your crate</label>
+      <input type="search" id="crateSearch" placeholder="Search artist, title, label…" autocomplete="off">
+      <label class="sr" for="crateSort">Sort</label>
+      <select id="crateSort">
+        <option value="artist">Artist</option>
+        <option value="added">Newest</option>
+        <option value="year">Year</option>
+        <option value="title">Title</option>
+      </select>
+    </div>
+    <div class="count" id="crateCount"></div>
+    <ul class="list" id="crateList"></ul>
+    <div id="crateEmpty"></div>
+  </section>
+
+  <!-- DIG -->
+  <section id="v-dig" hidden aria-labelledby="t-dig">
+    <h2>Do I own this?</h2>
+    <div class="dig-hero">
+      <button class="btn rust block scan-big" data-act="digScan">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>
+        Scan a barcode</button>
+      <div class="or">OR TYPE</div>
+      <form class="dig-form" id="digForm" autocomplete="off">
+        <label class="sr" for="digInput">Barcode, artist or title</label>
+        <input id="digInput" type="search" placeholder="Barcode, artist or title" enterkeyhint="search">
+        <button class="btn" type="submit">Check</button>
+      </form>
+    </div>
+    <div class="result" id="digResult" aria-live="polite"></div>
+  </section>
+
+  <!-- WANTS -->
+  <section id="v-wants" hidden aria-labelledby="t-wants">
+    <div class="toolbar">
+      <label class="sr" for="wantSearch">Search your want list</label>
+      <input type="search" id="wantSearch" placeholder="Search your want list…" autocomplete="off">
+    </div>
+    <div class="count" id="wantCount"></div>
+    <ul class="list" id="wantList"></ul>
+    <div id="wantEmpty"></div>
+  </section>
+
+  <!-- MORE -->
+  <section id="v-more" hidden aria-labelledby="t-more">
+    <h2>The stacks</h2>
+    <div class="stats" id="stats"></div>
+    <div class="decades" id="decades"></div>
+
+    <h3>Backup</h3>
+    <div class="panel">
+      <p class="small">Your records live only on this phone. If the app is removed from your Home Screen, they go with it, so save a backup now and then.</p>
+      <p class="small muted" id="lastBackup"></p>
+      <div class="btns">
+        <button class="btn" data-act="saveBackup">Save backup</button>
+        <button class="btn plain" data-act="pickRestore">Restore backup</button>
+      </div>
+      <input type="file" id="restoreFile" accept=".json,application/json,text/plain" hidden>
+      <div class="btns">
+        <button class="btn plain" data-act="exportCsv">Export crate as CSV</button>
+      </div>
+      <details>
+        <summary>Copy or paste backup text</summary>
+        <p class="small muted">Handy if saving a file doesn't work. Copy the text into a note, and paste it back here to restore.</p>
+        <div class="btns"><button class="btn plain" data-act="copyBackup">Copy backup text</button></div>
+        <label class="field" style="margin-top:12px"><span>Paste backup text</span><textarea id="pasteBox" placeholder='{"app":"crate-digger", …}'></textarea></label>
+        <button class="btn plain block" data-act="restorePaste">Restore pasted backup</button>
+      </details>
+    </div>
+
+    <h3>About</h3>
+    <div class="panel small">
+      <p>Record details and cover art come from <a href="https://musicbrainz.org" target="_blank" rel="noopener">MusicBrainz</a> and the <a href="https://coverartarchive.org" target="_blank" rel="noopener">Cover Art Archive</a>, both free and run by volunteers. If a barcode isn't found, add the record by hand.</p>
+      <p class="muted">Version <span id="ver"></span></p>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs" role="tablist" aria-label="Sections">
+  <div class="tabs-in">
+    <button class="tab" role="tab" id="t-crate" data-tab="crate" aria-selected="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r=".6" fill="currentColor"/></svg>Crate</button>
+    <button class="tab" role="tab" id="t-dig" data-tab="dig" aria-selected="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>Dig</button>
+    <button class="tab" role="tab" id="t-wants" data-tab="wants" aria-selected="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 12V4h8l10 10-8 8L3 12z"/><circle cx="7.5" cy="7.5" r="1.4" fill="currentColor"/></svg>Wants</button>
+    <button class="tab" role="tab" id="t-more" data-tab="more" aria-selected="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>More</button>
+  </div>
+</nav>
+
+<div class="veil" id="veil" data-act="closeSheet"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Details"><div class="sheet-in"><div class="grab"></div><div id="sheetBody"></div></div></div>
+
+<div class="scanner" id="scanner" role="dialog" aria-modal="true" aria-label="Barcode scanner">
+  <div class="scan-top"><b>Scan the barcode</b><button class="x" data-act="closeScanner" aria-label="Close scanner">×</button></div>
+  <div class="vidwrap">
+    <video id="video" playsinline muted autoplay></video>
+    <div class="guide"></div>
+    <div class="scan-msg" id="scanMsg">Starting camera…</div>
+  </div>
+  <div class="scan-bottom">
+    <div class="row-tools"><span>Hold the bars flat inside the box.</span><button class="torch" id="torchBtn" data-act="torch" aria-pressed="false" hidden>Light</button></div>
+    <form class="dig-form" id="scanTypeForm" autocomplete="off">
+      <label class="sr" for="scanType">Or type the numbers</label>
+      <input id="scanType" inputmode="numeric" placeholder="Or type the numbers under the bars" enterkeyhint="go">
+      <button class="btn mustard" type="submit">Use</button>
+    </form>
+  </div>
+</div>
+
+<div class="ask" id="ask" role="alertdialog" aria-modal="true" aria-labelledby="askText"><div class="ask-box"><p id="askText"></p>
+  <div class="btns"><button class="btn plain" id="askNo" type="button">Cancel</button><button class="btn rust" id="askYes" type="button">OK</button></div></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+'use strict';
+var VERSION = '2026-11-30';
+var KEY = 'crate-digger-v1';
+var MB = 'https://musicbrainz.org/ws/2/release/';
+var CAA = 'https://coverartarchive.org/';
+var ZX_LOCAL = 'zxing.min.js';
+var ZX_CDN = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+var GRADES = ['', 'M', 'NM', 'VG+', 'VG', 'G+', 'G', 'F', 'P'];
+var LABELS = ['#b8461b','#e2a42e','#2c6c65','#7d3557','#3d5a8a','#6b7a2f','#c4622d'];
+var REC_F = ['id','artist','title','year','label','catno','country','format','barcode','mbid','rgid','mediaGrade','sleeveGrade','paid','notes','added','updated'];
+var WANT_F = ['id','artist','title','year','label','catno','country','format','barcode','mbid','rgid','target','notes','added','updated'];
+var NUM_F = {paid:1, target:1};
+
+function $(s, r){ return (r||document).querySelector(s); }
+function $$(s, r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function nowISO(){ return (window.CRATE_NOW ? new Date(window.CRATE_NOW) : new Date()).toISOString(); }
+function today(){ return nowISO().slice(0, 10); }
+function money(n){ if (n === null || n === undefined || n === '' || isNaN(n)) return ''; return '$' + Number(n).toFixed(2); }
+function parseMoney(s){ if (s === null || s === undefined) return null; var t = String(s).replace(/[^0-9.]/g, ''); if (!t) return null; var n = parseFloat(t); return isNaN(n) ? null : Math.round(n * 100) / 100; }
+function digits(s){ return String(s || '').replace(/\D/g, ''); }
+function bkey(s){ var d = digits(s).replace(/^0+/, ''); return d.length >= 6 ? d : ''; }
+function norm(s){
+  return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/&/g, ' and ').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function sortName(s){ return norm(s).replace(/^(the|a|an) /, ''); }
+function labelColor(s){ var h = 0, t = String(s || ''); for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return LABELS[h % LABELS.length]; }
+
+/* ---------- storage ---------- */
+function blank(){ return {version:1, records:[], wants:[], meta:{created:nowISO(), lastBackup:null}}; }
+function clean(o, fields){
+  var r = {};
+  fields.forEach(function(f){
+    var v = o[f];
+    if (NUM_F[f]) { v = (v === '' || v === null || v === undefined) ? null : parseMoney(v); r[f] = v; }
+    else r[f] = (v === null || v === undefined) ? '' : String(v).slice(0, 2000);
+  });
+  if (!r.id) r.id = uid();
+  if (!r.added) r.added = nowISO();
+  return r;
+}
+function fix(d){
+  var b = blank();
+  if (!d || typeof d !== 'object') return b;
+  b.records = (Array.isArray(d.records) ? d.records : []).filter(function(x){ return x && typeof x === 'object'; }).map(function(x){ return clean(x, REC_F); });
+  b.wants = (Array.isArray(d.wants) ? d.wants : []).filter(function(x){ return x && typeof x === 'object'; }).map(function(x){ return clean(x, WANT_F); });
+  if (d.meta && typeof d.meta === 'object') { b.meta.created = d.meta.created || b.meta.created; b.meta.lastBackup = d.meta.lastBackup || null; }
+  return b;
+}
+function load(){ try { var raw = localStorage.getItem(KEY); if (raw) return fix(JSON.parse(raw)); } catch (e) {} return blank(); }
+var S = load();
+var persistAsked = false;
+function save(){
+  try { localStorage.setItem(KEY, JSON.stringify(S)); }
+  catch (e) { toast('Couldn’t save on this phone. Save a backup from More.'); return false; }
+  if (!persistAsked && navigator.storage && navigator.storage.persist) { persistAsked = true; try { navigator.storage.persist(); } catch (e) {} }
+  return true;
+}
+
+/* ---------- toast ---------- */
+var toastT;
+function toast(msg){ var t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function(){ t.classList.remove('on'); }, 2600); }
+
+/* ---------- in-page confirm (works in every browser, unlike confirm()) ---------- */
+function ask(msg, yes){
+  return new Promise(function(res){
+    var box = $('#ask'), y = $('#askYes'), n = $('#askNo');
+    $('#askText').textContent = msg; y.textContent = yes || 'OK'; box.classList.add('on');
+    function done(v){ box.classList.remove('on'); y.onclick = n.onclick = null; res(v); }
+    y.onclick = function(){ done(true); }; n.onclick = function(){ done(false); };
+    setTimeout(function(){ try { y.focus(); } catch (e) {} }, 30);
+  });
+}
+
+/* ---------- covers ---------- */
+function coverHTML(it, big){
+  var c = '<span class="cov' + (big ? ' big' : '') + '"><span class="disc" style="--lbl:' + labelColor(it.artist) + '"></span>';
+  if (it.mbid) c += '<img alt="" loading="lazy" src="' + esc(CAA + 'release/' + it.mbid + '/front-250') + '"' + (it.rgid ? ' data-rg="' + esc(it.rgid) + '"' : '') + '>';
+  else if (it.rgid) c += '<img alt="" loading="lazy" src="' + esc(CAA + 'release-group/' + it.rgid + '/front-250') + '">';
+  return c + '</span>';
+}
+document.addEventListener('error', function(e){
+  var img = e.target;
+  if (!img || img.tagName !== 'IMG' || !img.closest('.cov')) return;
+  if (img.dataset.rg) { var rg = img.dataset.rg; img.removeAttribute('data-rg'); img.src = CAA + 'release-group/' + rg + '/front-250'; }
+  else img.classList.add('gone');
+}, true);
+
+/* ---------- matching ---------- */
+function hay(it){ return norm([it.artist, it.title, it.label, it.catno, it.year, it.barcode, it.notes].join(' ')); }
+function textMatch(it, q){ if (!q) return true; var h = hay(it); return q.split(' ').every(function(w){ return h.indexOf(w) !== -1; }); }
+function byBarcode(list, code){ var k = bkey(code); if (!k) return []; return list.filter(function(it){ return bkey(it.barcode) === k; }); }
+function sameAlbum(list, artist, title){
+  var a = sortName(artist), t = norm(title).replace(/\b(remaster(ed)?|deluxe|edition|reissue|lp|vinyl)\b/g, '').replace(/\s+/g, ' ').trim();
+  if (!t) return [];
+  return list.filter(function(it){
+    var it_t = norm(it.title).replace(/\b(remaster(ed)?|deluxe|edition|reissue|lp|vinyl)\b/g, '').replace(/\s+/g, ' ').trim();
+    if (it_t !== t) return false;
+    var ia = sortName(it.artist);
+    return !a || !ia || ia === a || ia.indexOf(a) === 0 || a.indexOf(ia) === 0;
+  });
+}
+function validGTIN(code){
+  var d = digits(code);
+  if (d.length !== 12 && d.length !== 13 && d.length !== 8 && d.length !== 14) return false;
+  if (d.length === 8 && d.charAt(0) === '0') return true; // UPC-E: decoder validates
+  var sum = 0;
+  for (var i = d.length - 2, w = 3; i >= 0; i--, w = (w === 3 ? 1 : 3)) sum += (+d.charAt(i)) * w;
+  return (10 - (sum % 10)) % 10 === +d.charAt(d.length - 1);
+}
+
+/* ---------- MusicBrainz ---------- */
+var lastCall = 0;
+function wait(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+function mbQuery(q, limit, retried){
+  var gap = 1100 - (Date.now() - lastCall);
+  return wait(gap > 0 ? gap : 0).then(function(){
+    lastCall = Date.now();
+    var ctl = window.AbortController ? new AbortController() : null;
+    var to = setTimeout(function(){ if (ctl) ctl.abort(); }, 15000);
+    return fetch(MB + '?query=' + encodeURIComponent(q) + '&fmt=json&limit=' + (limit || 25), {headers:{Accept:'application/json'}, signal: ctl ? ctl.signal : undefined})
+      .then(function(r){ clearTimeout(to); if (r.status === 503) throw new Error('busy'); if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+      .then(function(j){ return (j.releases || []).map(fromMB).sort(function(a, b){ return (b.vinyl - a.vinyl) || (b.score - a.score); }); });
+  }).catch(function(e){
+    // MusicBrainz answers "busy" when asked too fast; wait and try once more
+    if (e && e.message === 'busy' && !retried) return wait(2000).then(function(){ return mbQuery(q, limit, true); });
+    throw e;
+  });
+}
+function fromMB(r){
+  var ac = (r['artist-credit'] || []).map(function(c){ return (c.name || (c.artist && c.artist.name) || '') + (c.joinphrase || ''); }).join('').trim();
+  var li = (r['label-info'] || [])[0] || {};
+  var media = r.media || [];
+  var fmts = {}; media.forEach(function(m){ var f = m.format || 'Unknown'; fmts[f] = (fmts[f] || 0) + 1; });
+  var fmt = Object.keys(fmts).map(function(f){ return (fmts[f] > 1 ? fmts[f] + '×' : '') + f; }).join(' + ');
+  return {
+    mbid: r.id || '', rgid: (r['release-group'] && r['release-group'].id) || '',
+    artist: ac, title: r.title || '', year: (r.date || '').slice(0, 4), country: r.country || '',
+    label: (li.label && li.label.name) || '', catno: li['catalog-number'] || '', format: fmt, barcode: r.barcode || '',
+    vinyl: /vinyl/i.test(fmt) ? 1 : 0, score: +r.score || 0
+  };
+}
+function barcodeQuery(code){
+  var d = digits(code), v = [d];
+  if (d.length === 13 && d.charAt(0) === '0') v.push(d.slice(1));
+  if (d.length === 12) v.push('0' + d);
+  return v.map(function(x){ return 'barcode:' + x; }).join(' OR ');
+}
+function luceneSafe(s){ return String(s || '').replace(/["\\]/g, ' ').trim(); }
+function nameQuery(artist, title){
+  var p = [];
+  if (title) p.push('release:"' + luceneSafe(title) + '"');
+  if (artist) p.push('artist:"' + luceneSafe(artist) + '"');
+  return p.join(' AND ');
+}
+function candLine(c){ return [c.year, c.country, c.label, c.catno, c.format].filter(Boolean).join(' · '); }
+
+/* ---------- tabs ---------- */
+var tab = 'crate';
+var SUB = {crate:'Your record collection', dig:'In the store', wants:'Your want list', more:'Stats & backup'};
+function setTab(t){
+  tab = t;
+  ['crate','dig','wants','more'].forEach(function(x){
+    $('#v-' + x).hidden = x !== t;
+    $('#t-' + x).setAttribute('aria-selected', x === t ? 'true' : 'false');
+  });
+  $('#subTitle').textContent = SUB[t];
+  var add = $('#addBtn');
+  add.hidden = !(t === 'crate' || t === 'wants');
+  add.textContent = t === 'wants' ? '+ Add want' : '+ Add record';
+  render();
+  window.scrollTo(0, 0);
+  if (t === 'dig' && !S.records.length && !$('#digResult').innerHTML) $('#digResult').innerHTML = '<p class="muted small">Your crate is empty, so everything will show as new. Add a few records first and this becomes your in-store check.</p>';
+}
+
+/* ---------- render ---------- */
+function render(){ renderCrate(); renderWants(); renderMore(); }
+
+function renderCrate(){
+  var q = norm($('#crateSearch').value), sort = $('#crateSort').value;
+  var list = S.records.filter(function(r){ return textMatch(r, q); });
+  list.sort(function(a, b){
+    if (sort === 'added') return (b.added || '').localeCompare(a.added || '');
+    if (sort === 'year') return (a.year || '9999').localeCompare(b.year || '9999') || sortName(a.artist).localeCompare(sortName(b.artist));
+    if (sort === 'title') return sortName(a.title).localeCompare(sortName(b.title));
+    return sortName(a.artist).localeCompare(sortName(b.artist)) || (a.year || '').localeCompare(b.year || '') || sortName(a.title).localeCompare(sortName(b.title));
+  });
+  var n = S.records.length;
+  $('#crateCount').textContent = n ? (q ? list.length + ' of ' + n + ' records' : n + (n === 1 ? ' record' : ' records')) : '';
+  $('#crateList').innerHTML = list.map(function(r){
+    var meta = [r.year, r.label, r.mediaGrade ? r.mediaGrade + (r.sleeveGrade ? '/' + r.sleeveGrade : '') : ''].filter(Boolean).join(' · ');
+    return '<li><button class="item" data-act="editRec" data-id="' + esc(r.id) + '">' + coverHTML(r) +
+      '<span class="it"><b>' + esc(r.artist || 'Unknown artist') + '</b><span class="t">' + esc(r.title || 'Untitled') + '</span>' +
+      (meta ? '<small>' + esc(meta) + '</small>' : '') + '</span></button></li>';
+  }).join('');
+  $('#crateEmpty').innerHTML = !n ? emptyHTML('Your crate is empty', 'Tap <b>+ Add record</b> and scan the barcode on the back of a sleeve. No barcode? Search by name or enter it by hand.')
+    : (!list.length ? '<div class="empty">Nothing in your crate matches that.</div>' : '');
+  var due = needsBackup();
+  $('#backupBanner').innerHTML = due ? '<div class="banner"><p>' + esc(due) + '</p><button class="btn mustard" data-act="saveBackup">Back up</button></div>' : '';
+}
+function emptyHTML(h, p){ return '<div class="empty"><div class="big-disc"><span class="disc"></span></div><b>' + h + '</b><p class="small">' + p + '</p></div>'; }
+function needsBackup(){
+  var n = S.records.length + S.wants.length;
+  if (n < 5) return '';
+  if (!S.meta.lastBackup) return 'You have ' + n + ' items and no backup yet.';
+  var days = (new Date(nowISO()) - new Date(S.meta.lastBackup)) / 864e5;
+  return days > 30 ? 'Your last backup was ' + Math.floor(days) + ' days ago.' : '';
+}
+
+function renderWants(){
+  var q = norm($('#wantSearch').value);
+  var list = S.wants.filter(function(w){ return textMatch(w, q); }).sort(function(a, b){ return sortName(a.artist).localeCompare(sortName(b.artist)) || sortName(a.title).localeCompare(sortName(b.title)); });
+  var n = S.wants.length, total = S.wants.reduce(function(s, w){ return s + (w.target || 0); }, 0);
+  $('#wantCount').textContent = n ? (q ? list.length + ' of ' + n : n + (n === 1 ? ' record' : ' records')) + (total ? ' · targets add up to ' + money(total) : '') : '';
+  $('#wantList').innerHTML = list.map(function(w){
+    var meta = [w.year, w.label, w.notes].filter(Boolean).join(' · ');
+    return '<li><button class="item" data-act="editWant" data-id="' + esc(w.id) + '">' + coverHTML(w) +
+      '<span class="it"><b>' + esc(w.artist || 'Unknown artist') + '</b><span class="t">' + esc(w.title || 'Untitled') + '</span>' + (meta ? '<small>' + esc(meta) + '</small>' : '') + '</span>' +
+      '<span class="sticker' + (w.target == null ? ' none' : '') + '">' + (w.target == null ? 'no price' : esc(money(w.target))) + '</span></button></li>';
+  }).join('');
+  $('#wantEmpty').innerHTML = !n ? emptyHTML('No wants yet', 'Tap <b>+ Add want</b> to list records you\u2019re hunting for, with the most you\u2019d pay. When you check a record on the Dig tab, it tells you if it\u2019s on this list.')
+    : (!list.length ? '<div class="empty">Nothing on your want list matches that.</div>' : '');
+}
+
+function renderMore(){
+  var R = S.records, spent = R.reduce(function(s, r){ return s + (r.paid || 0); }, 0);
+  var artists = {}; R.forEach(function(r){ var a = sortName(r.artist); if (a) artists[a] = 1; });
+  var wantTotal = S.wants.reduce(function(s, w){ return s + (w.target || 0); }, 0);
+  $('#stats').innerHTML = [
+    [R.length, R.length === 1 ? 'record' : 'records'], [Object.keys(artists).length, 'artists'],
+    [S.wants.length, 'on want list'], [money(spent) || '$0', 'spent (logged)']
+  ].map(function(s){ return '<div class="stat"><b>' + esc(s[0]) + '</b><span>' + s[1] + '</span></div>'; }).join('') +
+    (wantTotal ? '<div class="stat" style="grid-column:1/-1"><b>' + money(wantTotal) + '</b><span>to finish the want list at your targets</span></div>' : '');
+  var dec = {}; R.forEach(function(r){ var y = parseInt(r.year, 10); if (y > 1880 && y < 2200) { var k = Math.floor(y / 10) * 10; dec[k] = (dec[k] || 0) + 1; } });
+  var keys = Object.keys(dec).sort(), max = Math.max.apply(null, keys.map(function(k){ return dec[k]; }).concat([1]));
+  $('#decades').innerHTML = keys.length ? '<h3>By decade</h3>' + keys.map(function(k){ return '<div class="dec"><span>' + k + 's</span><i style="width:' + Math.round(dec[k] / max * 70) + '%"></i><span>' + dec[k] + '</span></div>'; }).join('') : '';
+  var lb = S.meta.lastBackup;
+  $('#lastBackup').textContent = lb ? 'Last backup: ' + new Date(lb).toLocaleDateString(undefined, {month:'short', day:'numeric', year:'numeric'}) : 'No backup saved yet.';
+  $('#ver').textContent = VERSION;
+}
+
+/* ---------- sheet ---------- */
+var sheetOpen = false;
+function openSheet(html){
+  $('#sheetBody').innerHTML = html;
+  $('#sheet').classList.add('on'); $('#veil').classList.add('on'); sheetOpen = true;
+  $('#sheet').scrollTop = 0;
+}
+function closeSheet(){ $('#sheet').classList.remove('on'); $('#veil').classList.remove('on'); sheetOpen = false;
+  setTimeout(function(){ if (!sheetOpen) $('#sheetBody').innerHTML = ''; }, 260); }
+function head(t){ return '<div class="sheet-head"><h2>' + esc(t) + '</h2><button class="x" data-act="closeSheet" aria-label="Close">×</button></div>'; }
+
+var ICON = {
+  scan:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>',
+  find:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>',
+  pen:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg>'
+};
+
+/* add menu: target is 'rec' or 'want' */
+function addMenu(target){
+  var w = target === 'want';
+  openSheet(head(w ? 'Add to want list' : 'Add a record') +
+    '<button class="menu-btn" data-act="addScan" data-target="' + target + '"><span class="menu-ico r">' + ICON.scan + '</span><span><b>Scan the barcode</b><span>Fills in the details for you</span></span></button>' +
+    '<button class="menu-btn" data-act="addFind" data-target="' + target + '"><span class="menu-ico">' + ICON.find + '</span><span><b>Search by artist & title</b><span>Pick the right pressing from a list</span></span></button>' +
+    '<button class="menu-btn" data-act="addHand" data-target="' + target + '"><span class="menu-ico m">' + ICON.pen + '</span><span><b>Enter it by hand</b><span>For anything the lookup can\u2019t find</span></span></button>');
+}
+
+function findSheet(target, artist, title){
+  openSheet(head('Search by name') +
+    '<form id="findForm" data-target="' + target + '" autocomplete="off">' +
+    '<label class="field"><span>Artist</span><input name="artist" value="' + esc(artist || '') + '" placeholder="Fleetwood Mac"></label>' +
+    '<label class="field"><span>Album title</span><input name="title" value="' + esc(title || '') + '" placeholder="Rumours"></label>' +
+    '<button class="btn block" type="submit">Search</button></form><div id="findOut" class="result"></div>');
+}
+
+function lookupAndPick(target, query, opts){
+  opts = opts || {};
+  var out = opts.out;
+  var loading = '<p><span class="spinner"></span> Looking it up…</p>';
+  if (out) out.innerHTML = loading; else openSheet(head('Looking it up') + '<div id="pickOut">' + loading + '</div>');
+  return mbQuery(query, opts.limit).then(function(c){
+    if (opts.barcode && c.length === 1) { formSheet(target, Object.assign({}, c[0], {barcode: c[0].barcode || opts.barcode})); return; }
+    pickSheet(target, c, opts);
+  }).catch(function(e){
+    var msg = '<p>' + (e && e.message === 'busy' ? 'MusicBrainz is busy right now. Try again in a minute, or enter it by hand.' : 'Couldn\u2019t reach MusicBrainz. Check your signal and try again, or enter it by hand.') + '</p>' +
+      '<button class="btn plain block" data-act="addHand" data-target="' + target + '"' + (opts.barcode ? ' data-barcode="' + esc(opts.barcode) + '"' : '') + '>Enter by hand</button>';
+    if (out) out.innerHTML = msg; else openSheet(head('No connection') + msg);
+  });
+}
+var lastCands = [];
+function pickSheet(target, cands, opts){
+  lastCands = cands;
+  var t = opts.barcode ? (cands.length ? 'Which pressing?' : 'Not found') : (cands.length ? 'Pick a match' : 'No matches');
+  var row = function(c, i){
+    return '<li><button class="item wrap" data-act="pickCand" data-i="' + i + '" data-target="' + target + '"' + (opts.barcode ? ' data-barcode="' + esc(opts.barcode) + '"' : '') + '>' + coverHTML(c) +
+      '<span class="it"><b>' + esc(c.artist) + '</b><span class="t">' + esc(c.title) + '</span><small>' + esc(candLine(c)) + '</small></span></button></li>';
+  };
+  var nv = 0; cands.forEach(function(c){ if (c.vinyl) nv++; });
+  var hideRest = !opts.barcode && nv > 0 && nv < cands.length;
+  var html = cands.length ?
+    '<p class="small muted">' + (opts.barcode ? cands.length + ' releases share barcode ' + esc(opts.barcode) + '.' : (hideRest ? nv + ' vinyl release' + (nv === 1 ? '' : 's') + ' found.' : cands.length + ' found.')) + ' Check the label and catalog number on your copy.</p><ul class="list">' +
+    cands.map(function(c, i){ return (!hideRest || c.vinyl) ? row(c, i) : ''; }).join('') + '</ul>' +
+    (hideRest ? '<details><summary>Show ' + (cands.length - nv) + ' CD and other releases</summary><ul class="list" style="margin-top:8px">' + cands.map(function(c, i){ return c.vinyl ? '' : row(c, i); }).join('') + '</ul></details>' : '')
+    : '<p>' + (opts.barcode ? 'MusicBrainz doesn\u2019t know barcode <b>' + esc(opts.barcode) + '</b> yet. Search by name instead, or enter it by hand.' : 'Nothing matched. Try fewer words, or enter it by hand.') + '</p>';
+  html += '<div class="btns">' + (opts.barcode ? '<button class="btn" data-act="addFind" data-target="' + target + '">Search by name</button>' : '') +
+    '<button class="btn plain" data-act="addHand" data-target="' + target + '"' + (opts.barcode ? ' data-barcode="' + esc(opts.barcode) + '"' : '') + '>Enter by hand</button></div>';
+  if (opts.out) opts.out.innerHTML = html; else openSheet(head(t) + html);
+}
+
+function opt(list, v){ return list.map(function(g){ return '<option value="' + esc(g) + '"' + (g === (v || '') ? ' selected' : '') + '>' + (g || '—') + '</option>'; }).join(''); }
+function inp(name, label, v, extra){ return '<label class="field"><span>' + label + '</span><input name="' + name + '" value="' + esc(v == null ? '' : v) + '"' + (extra || '') + '></label>'; }
+
+/* form for a record (target 'rec') or want ('want'); it = existing or prefill */
+function formSheet(target, it, from){
+  it = it || {};
+  var w = target === 'want', existing = !!(it.id && (w ? findWant(it.id) : findRec(it.id)));
+  var title = existing ? (w ? 'Want list record' : 'In your crate') : (w ? 'Add to want list' : 'Add to crate');
+  var h = head(title) + '<form id="itemForm" data-target="' + target + '" data-id="' + esc(existing ? it.id : '') + '" data-from="' + esc(from || '') + '" autocomplete="off">';
+  if (it.mbid || it.rgid || existing) h += '<div class="form-cover">' + coverHTML(it, true) + '<div class="small muted">' + (it.mbid ? (w ? 'Details from MusicBrainz.' : 'Details from MusicBrainz. Fix anything that doesn\u2019t match your copy.') : '') + '</div></div>';
+  h += '<input type="hidden" name="mbid" value="' + esc(it.mbid || '') + '"><input type="hidden" name="rgid" value="' + esc(it.rgid || '') + '">';
+  h += inp('artist', 'Artist', it.artist) + inp('title', 'Title', it.title);
+  h += '<div class="row2">' + inp('year', 'Year', it.year, ' inputmode="numeric" maxlength="4"') + inp('country', 'Country', it.country) + '</div>';
+  h += '<div class="row2">' + inp('label', 'Label', it.label) + inp('catno', 'Catalog #', it.catno) + '</div>';
+  h += '<div class="row2">' + inp('format', 'Format', it.format, ' placeholder="12&quot; Vinyl"') + inp('barcode', 'Barcode', it.barcode, ' inputmode="numeric"') + '</div>';
+  if (w) {
+    h += inp('target', 'Most you\u2019d pay', it.target != null ? Number(it.target).toFixed(2) : '', ' inputmode="decimal" placeholder="$"');
+  } else {
+    h += '<div class="row3"><label class="field"><span>Record</span><select name="mediaGrade">' + opt(GRADES, it.mediaGrade) + '</select></label>' +
+      '<label class="field"><span>Sleeve</span><select name="sleeveGrade">' + opt(GRADES, it.sleeveGrade) + '</select></label>' +
+      inp('paid', 'Paid', it.paid != null ? Number(it.paid).toFixed(2) : '', ' inputmode="decimal" placeholder="$"') + '</div>';
+  }
+  h += '<label class="field"><span>Notes</span><textarea name="notes" placeholder="' + (w ? 'Pressing you\u2019re after, where you saw it…' : 'Where you got it, pressing details…') + '">' + esc(it.notes || '') + '</textarea></label>';
+  h += '<button class="btn ' + (w ? 'mustard' : '') + ' block" type="submit">' + (existing ? 'Save changes' : (w ? 'Add to want list' : 'Add to crate')) + '</button>';
+  if (existing && w) h += '<div class="btns"><button class="btn block" type="button" data-act="gotIt" data-id="' + esc(it.id) + '">Got it \u2014 move to crate</button></div>';
+  if (existing) h += '<div class="btns"><button class="btn danger block" type="button" data-act="' + (w ? 'delWant' : 'delRec') + '" data-id="' + esc(it.id) + '">' + (w ? 'Remove from want list' : 'Remove from crate') + '</button></div>';
+  h += '</form>';
+  openSheet(h);
+}
+function findRec(id){ for (var i = 0; i < S.records.length; i++) if (S.records[i].id === id) return S.records[i]; return null; }
+function findWant(id){ for (var i = 0; i < S.wants.length; i++) if (S.wants[i].id === id) return S.wants[i]; return null; }
+
+function submitItem(f){
+  var target = f.dataset.target, w = target === 'want', id = f.dataset.id;
+  var data = {};
+  (w ? WANT_F : REC_F).forEach(function(k){ if (f.elements[k]) data[k] = f.elements[k].value.trim(); });
+  if (!data.artist && !data.title) { toast('Add at least an artist or a title.'); return; }
+  data.year = digits(data.year).slice(0, 4);
+  data.barcode = digits(data.barcode);
+  if (w) data.target = parseMoney(data.target); else data.paid = parseMoney(data.paid);
+  var list = w ? S.wants : S.records, cur = id ? (w ? findWant(id) : findRec(id)) : null;
+  if (!cur && w && data.barcode && byBarcode(S.wants, data.barcode).length) { toast('That one\u2019s already on your want list.'); return; }
+  if (!cur && !w && data.barcode && byBarcode(S.records, data.barcode).length && !f.dataset.dupOk) {
+    ask('A record with this barcode is already in your crate. Add another copy?', 'Add copy').then(function(ok){ if (ok) { f.dataset.dupOk = '1'; submitItem(f); } });
+    return;
+  }
+  if (cur) { Object.assign(cur, data, {id: cur.id, added: cur.added, updated: nowISO()}); }
+  else { data.id = uid(); data.added = nowISO(); list.push(clean(data, w ? WANT_F : REC_F)); }
+  var from = f.dataset.from;
+  if (from && !w) { S.wants = S.wants.filter(function(x){ return x.id !== from; }); }
+  save(); closeSheet(); render();
+  toast(cur ? 'Saved.' : (w ? 'Added to your want list.' : (from ? 'Moved to your crate. Nice find.' : 'Added to your crate.')));
+  if (tab === 'dig' && lastDig) runDig(lastDig, true);
+}
+
+/* ---------- dig ---------- */
+var lastDig = null, digSeq = 0;
+function runDig(input, quiet){
+  input = String(input || '').trim(); if (!input) return;
+  lastDig = input;
+  var seq = ++digSeq, out = $('#digResult'), d = digits(input);
+  var isCode = /^[\d\s-]+$/.test(input) && d.length >= 8 && d.length <= 14;
+  if (!isCode) {
+    var q = norm(input), own = S.records.filter(function(r){ return textMatch(r, q); }), want = S.wants.filter(function(r){ return textMatch(r, q); });
+    var h = '';
+    if (own.length) h += '<span class="stamp own">In your crate</span>' + miniList(own, 'editRec');
+    if (want.length) h += '<span class="stamp want">On your want list</span>' + miniList(want, 'editWant', true);
+    if (!own.length && !want.length) h += '<span class="stamp new">Not in your crate</span><p>Nothing you\u2019ve logged matches \u201c' + esc(input) + '\u201d.</p>';
+    h += '<div class="btns"><button class="btn plain" data-act="digOnline" data-q="' + esc(input) + '">Look it up online</button></div>';
+    out.innerHTML = h;
+    return;
+  }
+  var owned = byBarcode(S.records, d), wanted = byBarcode(S.wants, d);
+  var state = {code: d, owned: owned, wanted: wanted, cands: null, err: false, loading: true};
+  out.innerHTML = digHTML(state);
+  if (!quiet) out.scrollIntoView && out.scrollIntoView({block:'start', behavior:'smooth'});
+  mbQuery(barcodeQuery(d)).then(function(c){ state.cands = c; }).catch(function(e){ state.err = (e && e.message === 'busy') ? 'busy' : 'net'; }).then(function(){
+    if (seq !== digSeq) return;
+    var keep = $('#cmpPrice') ? $('#cmpPrice').value : '';
+    state.loading = false; out.innerHTML = digHTML(state); wireCompare();
+    if (keep && $('#cmpPrice')) { $('#cmpPrice').value = keep; $('#cmpPrice').dispatchEvent(new Event('input')); }
+  });
+  wireCompare();
+}
+var digState = null;
+function digHTML(s){
+  digState = s;
+  var h = '', top = s.cands && s.cands[0];
+  var other = (!s.owned.length && top) ? sameAlbum(S.records, top.artist, top.title) : [];
+  var wantByName = (!s.wanted.length && top) ? sameAlbum(S.wants, top.artist, top.title) : [];
+  var wanted = s.wanted.concat(wantByName);
+  if (s.owned.length) h += '<span class="stamp own">In your crate</span>' + miniList(s.owned, 'editRec');
+  else if (other.length) h += '<span class="stamp other">You have another pressing</span>' + miniList(other, 'editRec');
+  else if (s.loading) h += '<span class="stamp unk">Not logged</span><p class="small muted">No record in your crate has barcode ' + esc(s.code) + '. <span class="spinner"></span> Checking the name…</p>';
+  else h += '<span class="stamp new">Not in your crate</span>';
+  if (wanted.length) {
+    h += '<div class="rcard"><span class="stamp want">On your want list</span>' + miniList(wanted, 'editWant', true);
+    var tgt = wanted[0].target;
+    if (tgt != null) h += '<div class="compare"><label class="field" style="margin:0"><span>Price on this copy</span><input id="cmpPrice" inputmode="decimal" placeholder="$" data-target="' + tgt + '"></label><div class="compare-out" id="cmpOut"></div></div>';
+    h += '<div class="btns"><button class="btn" data-act="gotIt" data-id="' + esc(wanted[0].id) + '">Got it \u2014 move to crate</button></div></div>';
+  }
+  if (top && !s.owned.length && !s.wanted.length) {
+    h += '<div class="rcard"><div class="head">' + coverHTML(top, true) + '<span class="it"><b>' + esc(top.artist) + '</b><span class="t">' + esc(top.title) + '</span><small>' + esc(candLine(top)) + '</small></span></div>' +
+      (s.cands.length > 1 ? '<p class="small muted">' + s.cands.length + ' releases share this barcode. You\u2019ll pick the pressing when you add it.</p>' : '') + '</div>';
+  } else if (!top && !s.loading && !s.owned.length) {
+    h += '<p class="small">' + (s.err ? (s.err === 'busy' ? 'MusicBrainz is busy right now, so I couldn\u2019t look up the name. Check again in a minute.' : 'Couldn\u2019t look up the name (no signal?).') + ' The check above used only what\u2019s saved on this phone.' : 'MusicBrainz doesn\u2019t know barcode ' + esc(s.code) + ', so I can\u2019t check the name. The check above used the barcode only.') + '</p>';
+  }
+  if (!s.loading) {
+    h += '<div class="btns">';
+    if (!s.owned.length) h += '<button class="btn rust" data-act="digAdd" data-target="rec">Add to crate</button>';
+    if (!wanted.length && !s.owned.length) h += '<button class="btn mustard" data-act="digAdd" data-target="want">Add to want list</button>';
+    if (s.owned.length) h += '<button class="btn plain" data-act="digAdd" data-target="rec">Add another copy</button>';
+    h += '</div>';
+  }
+  return h;
+}
+function miniList(list, act, price){
+  return '<ul class="list" style="margin-bottom:10px">' + list.map(function(r){
+    var meta = [r.year, r.label, r.catno, price ? '' : (r.mediaGrade ? r.mediaGrade + (r.sleeveGrade ? '/' + r.sleeveGrade : '') : '')].filter(Boolean).join(' · ');
+    return '<li><button class="item" data-act="' + act + '" data-id="' + esc(r.id) + '">' + coverHTML(r) + '<span class="it"><b>' + esc(r.artist) + '</b><span class="t">' + esc(r.title) + '</span>' + (meta ? '<small>' + esc(meta) + '</small>' : '') + '</span>' +
+      (price ? '<span class="sticker' + (r.target == null ? ' none' : '') + '">' + (r.target == null ? 'no price' : esc(money(r.target))) + '</span>' : '') + '</button></li>';
+  }).join('') + '</ul>';
+}
+function wireCompare(){
+  var i = $('#cmpPrice'); if (!i) return;
+  i.addEventListener('input', function(){
+    var p = parseMoney(i.value), t = parseFloat(i.dataset.target), o = $('#cmpOut');
+    if (p == null) { o.textContent = ''; o.className = 'compare-out'; return; }
+    var diff = Math.round((t - p) * 100) / 100;
+    if (diff > 0) { o.textContent = money(diff) + ' under your ' + money(t) + ' target. Grab it.'; o.className = 'compare-out good'; }
+    else if (diff === 0) { o.textContent = 'Right at your ' + money(t) + ' target.'; o.className = 'compare-out good'; }
+    else { o.textContent = money(-diff) + ' over your ' + money(t) + ' target.'; o.className = 'compare-out bad'; }
+  });
+}
+
+/* ---------- scanner ---------- */
+var Scan = {stream:null, timer:null, cb:null, detector:null, track:null, open:false, canvas:null, busy:false};
+var zxPromise = null, zxReader = null;
+function loadScript(src){ return new Promise(function(res, rej){ var s = document.createElement('script'); s.src = src; s.async = true; s.onload = res; s.onerror = function(){ s.remove(); rej(new Error('load')); }; document.head.appendChild(s); }); }
+function loadZX(){
+  if (window.ZXing) return Promise.resolve();
+  if (!zxPromise) zxPromise = loadScript(ZX_LOCAL).catch(function(){ return loadScript(ZX_CDN); }).catch(function(e){ zxPromise = null; throw e; });
+  return zxPromise;
+}
+function zxDecode(lum, w, h){
+  var Z = window.ZXing;
+  if (!zxReader) {
+    zxReader = new Z.MultiFormatReader();
+    var hints = new Map();
+    hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.UPC_A, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.UPC_E]);
+    hints.set(Z.DecodeHintType.TRY_HARDER, true);
+    zxReader.setHints(hints);
+  }
+  try {
+    var src = new Z.RGBLuminanceSource(lum, w, h, w, h, 0, 0);
+    return zxReader.decodeWithState(new Z.BinaryBitmap(new Z.HybridBinarizer(src))).getText();
+  } catch (e) { return null; }
+  finally { try { zxReader.reset(); } catch (e) {} }
+}
+window.__zxDecode = zxDecode;
+function scanMsg(t){ $('#scanMsg').textContent = t; }
+function openScanner(cb){
+  Scan.cb = cb; Scan.open = true;
+  $('#scanner').classList.add('on'); $('#scanType').value = '';
+  $('#torchBtn').hidden = true; $('#torchBtn').setAttribute('aria-pressed', 'false');
+  scanMsg('Starting camera…');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { scanMsg('This browser can\u2019t use the camera here. Type the numbers below instead.'); return; }
+  var setup = ('BarcodeDetector' in window) ?
+    Promise.resolve(window.BarcodeDetector.getSupportedFormats ? window.BarcodeDetector.getSupportedFormats() : []).then(function(f){
+      var want = ['ean_13', 'upc_a', 'ean_8', 'upc_e'].filter(function(x){ return f.indexOf(x) !== -1; });
+      if (want.length) Scan.detector = new window.BarcodeDetector({formats: want}); else return loadZX();
+    }).catch(function(){ return loadZX(); }) : loadZX();
+  navigator.mediaDevices.getUserMedia({audio:false, video:{facingMode:{ideal:'environment'}, width:{ideal:1280}, height:{ideal:720}}}).then(function(stream){
+    if (!Scan.open) { stream.getTracks().forEach(function(t){ t.stop(); }); return; }
+    Scan.stream = stream; Scan.track = stream.getVideoTracks()[0];
+    var v = $('#video'); v.srcObject = stream; v.setAttribute('playsinline', ''); var p = v.play(); if (p && p.catch) p.catch(function(){});
+    try { var caps = Scan.track.getCapabilities && Scan.track.getCapabilities(); if (caps && caps.torch) $('#torchBtn').hidden = false; } catch (e) {}
+    return setup.then(function(){ scanMsg('Point at the barcode on the back of the sleeve.'); tick(); }, function(){ scanMsg('The scanner didn\u2019t load (no signal?). Type the numbers below instead.'); });
+  }).catch(function(e){
+    if (!Scan.open) return;
+    scanMsg(e && e.name === 'NotAllowedError' ? 'Camera access is off. Allow it in Settings, or type the numbers below.' : 'Couldn\u2019t start the camera. Type the numbers below instead.');
+  });
+}
+function tick(){
+  if (!Scan.open) return;
+  var v = $('#video');
+  if (Scan.busy || v.readyState < 2 || !v.videoWidth) { Scan.timer = setTimeout(tick, 150); return; }
+  Scan.busy = true;
+  var vw = v.videoWidth, vh = v.videoHeight;
+  var cw = Math.round(vw * 0.9), ch = Math.round(vh * 0.5), sx = Math.round((vw - cw) / 2), sy = Math.round((vh - ch) / 2);
+  var scale = Math.min(1, 900 / cw), w = Math.round(cw * scale), h = Math.round(ch * scale);
+  var c = Scan.canvas || (Scan.canvas = document.createElement('canvas')); c.width = w; c.height = h;
+  var ctx = c.getContext('2d', {willReadFrequently: true}); ctx.drawImage(v, sx, sy, cw, ch, 0, 0, w, h);
+  var done = function(code){
+    Scan.busy = false;
+    if (!Scan.open) return;
+    code = digits(code);
+    if (code && validGTIN(code)) return found(code);
+    Scan.timer = setTimeout(tick, 120);
+  };
+  if (Scan.detector) {
+    Scan.detector.detect(c).then(function(r){ done(r && r[0] && r[0].rawValue); }, function(){ done(null); });
+  } else {
+    var img = ctx.getImageData(0, 0, w, h).data, lum = new Uint8ClampedArray(w * h);
+    for (var i = 0, j = 0; j < lum.length; i += 4, j++) lum[j] = (img[i] * 77 + img[i + 1] * 150 + img[i + 2] * 29) >> 8;
+    done(zxDecode(lum, w, h));
+  }
+}
+function beep(){
+  try { var A = window.AudioContext || window.webkitAudioContext; if (!A) return; var a = beep.ctx || (beep.ctx = new A());
+    var o = a.createOscillator(), g = a.createGain(); o.type = 'triangle'; o.frequency.value = 880; g.gain.setValueAtTime(0.18, a.currentTime); g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + 0.18);
+    o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + 0.2); } catch (e) {}
+  try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
+}
+function found(code){ beep(); var cb = Scan.cb; closeScanner(); if (cb) cb(code); }
+function closeScanner(){
+  Scan.open = false; clearTimeout(Scan.timer); Scan.busy = false;
+  if (Scan.stream) Scan.stream.getTracks().forEach(function(t){ t.stop(); });
+  Scan.stream = null; Scan.track = null; $('#video').srcObject = null;
+  $('#scanner').classList.remove('on');
+}
+
+/* ---------- backup ---------- */
+function exportData(){ return {app:'crate-digger', version:1, exported:nowISO(), records:S.records, wants:S.wants}; }
+function markBackup(){ S.meta.lastBackup = nowISO(); save(); render(); }
+function download(text, name, type){
+  var blob = new Blob([text], {type:type}), url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(url); a.remove(); }, 1500);
+}
+function shareOrDownload(text, name, type, after){
+  var file = null; try { file = new File([text], name, {type:type}); } catch (e) {}
+  if (file && navigator.canShare && navigator.share && navigator.canShare({files:[file]})) {
+    navigator.share({files:[file], title:name}).then(function(){ after && after(); }, function(e){ if (!e || e.name !== 'AbortError') { download(text, name, type); after && after(); } });
+  } else { download(text, name, type); after && after(); }
+}
+function saveBackup(){
+  shareOrDownload(JSON.stringify(exportData(), null, 1), 'crate-digger-backup-' + today() + '.json', 'application/json', function(){ markBackup(); toast('Backup saved.'); });
+}
+function csvCell(v){ v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+function exportCsv(){
+  var cols = [['Artist','artist'],['Title','title'],['Year','year'],['Label','label'],['Catalog #','catno'],['Country','country'],['Format','format'],['Barcode','barcode'],['Record grade','mediaGrade'],['Sleeve grade','sleeveGrade'],['Paid','paid'],['Notes','notes'],['Added','added']];
+  var rows = [cols.map(function(c){ return c[0]; }).join(',')].concat(S.records.map(function(r){ return cols.map(function(c){ return csvCell(c[1] === 'added' ? (r.added || '').slice(0, 10) : r[c[1]]); }).join(','); }));
+  shareOrDownload(rows.join('\n'), 'crate-digger-' + today() + '.csv', 'text/csv');
+}
+function restoreText(text){
+  var d;
+  try { d = JSON.parse(text); } catch (e) { toast('That isn\u2019t a Crate Digger backup.'); return false; }
+  if (!d || (!Array.isArray(d.records) && !Array.isArray(d.wants))) { toast('That isn\u2019t a Crate Digger backup.'); return false; }
+  var inc = fix(d), haveR = {}, haveW = {}, addR = 0, addW = 0;
+  S.records.forEach(function(r){ haveR[r.id] = 1; }); S.wants.forEach(function(w){ haveW[w.id] = 1; });
+  var newR = inc.records.filter(function(r){ return !haveR[r.id]; }), newW = inc.wants.filter(function(w){ return !haveW[w.id]; });
+  if (!newR.length && !newW.length) { toast('Everything in that backup is already here.'); return true; }
+  ask('Add ' + newR.length + ' record' + (newR.length === 1 ? '' : 's') + ' and ' + newW.length + ' want' + (newW.length === 1 ? '' : 's') + ' from this backup? Nothing already here changes.', 'Restore').then(function(ok){
+    if (!ok) return;
+    S.records = S.records.concat(newR); S.wants = S.wants.concat(newW); addR = newR.length; addW = newW.length;
+    save(); render(); toast('Restored ' + addR + ' records and ' + addW + ' wants.');
+    $('#pasteBox').value = '';
+  });
+  return true;
+}
+
+/* ---------- events ---------- */
+var ACT = {
+  closeSheet: closeSheet,
+  addMenu: function(){ addMenu(tab === 'wants' ? 'want' : 'rec'); },
+  addScan: function(b){ var t = b.dataset.target; closeSheet(); openScanner(function(code){ lookupAndPick(t, barcodeQuery(code), {barcode: code}); }); },
+  addFind: function(b){ findSheet(b.dataset.target); },
+  addHand: function(b){ formSheet(b.dataset.target, {barcode: b.dataset.barcode || ''}); },
+  pickCand: function(b){ var c = lastCands[+b.dataset.i]; if (c) formSheet(b.dataset.target, Object.assign({}, c, {barcode: c.barcode || b.dataset.barcode || ''})); },
+  editRec: function(b){ var r = findRec(b.dataset.id); if (r) formSheet('rec', r); },
+  editWant: function(b){ var r = findWant(b.dataset.id); if (r) formSheet('want', r); },
+  delRec: function(b){ var r = findRec(b.dataset.id); if (!r) return; ask('Remove \u201c' + (r.title || 'this record') + '\u201d from your crate?', 'Remove').then(function(ok){ if (!ok) return; S.records = S.records.filter(function(x){ return x.id !== r.id; }); save(); closeSheet(); render(); toast('Removed.'); if (tab === 'dig' && lastDig) runDig(lastDig, true); }); },
+  delWant: function(b){ var r = findWant(b.dataset.id); if (!r) return; ask('Remove \u201c' + (r.title || 'this record') + '\u201d from your want list?', 'Remove').then(function(ok){ if (!ok) return; S.wants = S.wants.filter(function(x){ return x.id !== r.id; }); save(); closeSheet(); render(); toast('Removed.'); if (tab === 'dig' && lastDig) runDig(lastDig, true); }); },
+  gotIt: function(b){
+    var wnt = findWant(b.dataset.id); if (!wnt) return;
+    var pre = Object.assign({}, wnt); delete pre.id; delete pre.added; delete pre.target;
+    var p = $('#cmpPrice'); if (p && parseMoney(p.value) != null) pre.paid = parseMoney(p.value);
+    if (!pre.barcode && digState && digState.code && tab === 'dig') pre.barcode = digState.code;
+    formSheet('rec', pre, wnt.id);
+  },
+  digScan: function(){ openScanner(function(code){ $('#digInput').value = code; runDig(code); }); },
+  digOnline: function(b){
+    var q = b.dataset.q, parts = q.split(/\s+[-\u2013\u2014]\s+|\s+\/\s+/);
+    findSheet('rec', parts.length > 1 ? parts[0] : '', parts.length > 1 ? parts.slice(1).join(' ') : q);
+    var f = $('#findForm'); if (f) submitFind(f);
+  },
+  digAdd: function(b){
+    var t = b.dataset.target, s = digState; if (!s) return;
+    if (s.cands && s.cands.length > 1) { pickSheet(t, s.cands, {barcode: s.code}); return; }
+    if (s.cands && s.cands.length === 1) { var c = s.cands[0]; formSheet(t, Object.assign({}, c, {barcode: c.barcode || s.code})); return; }
+    formSheet(t, {barcode: s.code});
+  },
+  closeScanner: closeScanner,
+  torch: function(b){
+    if (!Scan.track) return; var on = b.getAttribute('aria-pressed') !== 'true';
+    Scan.track.applyConstraints({advanced:[{torch:on}]}).then(function(){ b.setAttribute('aria-pressed', on ? 'true' : 'false'); }, function(){ b.hidden = true; });
+  },
+  saveBackup: saveBackup,
+  exportCsv: exportCsv,
+  pickRestore: function(){ $('#restoreFile').click(); },
+  copyBackup: function(){
+    var t = JSON.stringify(exportData());
+    var ok = function(){ markBackup(); toast('Backup text copied. Paste it into a note.'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, function(){ $('#pasteBox').value = t; $('#pasteBox').select(); toast('Select all and copy the text in the box.'); });
+    else { $('#pasteBox').value = t; $('#pasteBox').select(); toast('Select all and copy the text in the box.'); }
+  },
+  restorePaste: function(){ var t = $('#pasteBox').value.trim(); if (!t) { toast('Paste the backup text first.'); return; } restoreText(t); }
+};
+document.addEventListener('click', function(e){
+  var t = e.target.closest('[data-tab]'); if (t) { setTab(t.dataset.tab); return; }
+  var b = e.target.closest('[data-act]'); if (!b) return;
+  var fn = ACT[b.dataset.act]; if (fn) { e.preventDefault(); fn(b, e); }
+});
+function submitFind(f){
+  var a = f.elements.artist.value.trim(), t = f.elements.title.value.trim();
+  if (!a && !t) { toast('Type an artist or a title.'); return; }
+  lookupAndPick(f.dataset.target, nameQuery(a, t), {out: $('#findOut'), limit: 60});
+}
+document.addEventListener('submit', function(e){
+  var f = e.target; e.preventDefault();
+  if (f.id === 'itemForm') submitItem(f);
+  else if (f.id === 'findForm') submitFind(f);
+  else if (f.id === 'digForm') { $('#digInput').blur(); runDig($('#digInput').value); }
+  else if (f.id === 'scanTypeForm') {
+    var d = digits($('#scanType').value);
+    if (d.length < 8 || d.length > 14) { scanMsg('Type all the numbers under the bars (usually 12 or 13).'); return; }
+    found(d);
+  }
+});
+$('#crateSearch').addEventListener('input', renderCrate);
+$('#crateSort').addEventListener('change', function(){ try { localStorage.setItem(KEY + '-sort', this.value); } catch (e) {} renderCrate(); });
+$('#wantSearch').addEventListener('input', renderWants);
+$('#restoreFile').addEventListener('change', function(){
+  var f = this.files && this.files[0]; if (!f) return; var input = this;
+  var r = new FileReader(); r.onload = function(){ restoreText(String(r.result)); input.value = ''; }; r.readAsText(f);
+});
+document.addEventListener('keydown', function(e){ if (e.key === 'Escape') { if ($('#ask').classList.contains('on')) $('#askNo').click(); else if (Scan.open) closeScanner(); else if (sheetOpen) closeSheet(); } });
+document.addEventListener('visibilitychange', function(){ if (document.hidden && Scan.open) closeScanner(); });
+
+try { var so = localStorage.getItem(KEY + '-sort'); if (so) $('#crateSort').value = so; } catch (e) {}
+setTab('crate');
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|claudeusercontent/.test(location.hostname)) {
+  window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
+}
+window.__crate = {state: function(){ return S; }, runDig: runDig, version: VERSION, validGTIN: validGTIN, barcodeQuery: barcodeQuery, fromMB: fromMB};
+})();
+</script>
+</body>
+</html>
