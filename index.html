@@ -197,6 +197,10 @@ details summary{cursor:pointer;font-weight:800;color:var(--teal-d);margin-top:10
 .menu-ico{width:44px;height:44px;flex:0 0 auto;border-radius:10px;display:grid;place-items:center;background:var(--teal);color:#fbf3e2}
 .menu-ico.r{background:var(--rust)}.menu-ico.m{background:var(--mustard);color:var(--ink)}
 .menu-ico svg{width:24px;height:24px}
+.item.qa{align-items:center}
+.qa-tag{flex:0 0 auto;margin-left:auto;font-weight:700;font-size:14px;padding:6px 10px;border-radius:999px;background:var(--rust);color:#fbf3e2;white-space:nowrap}
+.item.qa.have .qa-tag{background:var(--teal)}
+.qa-count{margin:4px 0 0;font-weight:700;color:var(--teal-d)}
 .form-cover{display:flex;gap:12px;align-items:center;margin:6px 0 14px}
 
 /* scanner */
@@ -363,9 +367,10 @@ details summary{cursor:pointer;font-weight:800;color:var(--teal-d);margin-top:10
 <script>
 (function(){
 'use strict';
-var VERSION = '2026-11-30';
+var VERSION = '2026-12-01';
 var KEY = 'crate-digger-v1';
 var MB = 'https://musicbrainz.org/ws/2/release/';
+var MB_RG = 'https://musicbrainz.org/ws/2/release-group/';
 var CAA = 'https://coverartarchive.org/';
 var ZX_LOCAL = 'zxing.min.js';
 var ZX_CDN = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
@@ -476,22 +481,59 @@ function validGTIN(code){
 }
 
 /* ---------- MusicBrainz ---------- */
-var lastCall = 0;
+var lastCall = 0, mbChain = Promise.resolve();
+var MB_GAP = 1100, MB_RETRY = window.CRATE_MB_RETRY || [1500, 3000, 6000];
 function wait(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
-function mbQuery(q, limit, retried){
-  var gap = 1100 - (Date.now() - lastCall);
-  return wait(gap > 0 ? gap : 0).then(function(){
-    lastCall = Date.now();
+// One request at a time, at least MB_GAP apart, so the app never trips MusicBrainz's 1-per-second limit itself
+function mbSlot(){
+  var p = mbChain.then(function(){ var gap = MB_GAP - (Date.now() - lastCall); return wait(gap > 0 ? gap : 0); })
+    .then(function(){ lastCall = Date.now(); });
+  mbChain = p.catch(function(){});
+  return p;
+}
+function mbOnce(q, limit, kind){
+  var rg = kind === 'rg';
+  return mbSlot().then(function(){
     var ctl = window.AbortController ? new AbortController() : null;
     var to = setTimeout(function(){ if (ctl) ctl.abort(); }, 15000);
-    return fetch(MB + '?query=' + encodeURIComponent(q) + '&fmt=json&limit=' + (limit || 25), {headers:{Accept:'application/json'}, signal: ctl ? ctl.signal : undefined})
-      .then(function(r){ clearTimeout(to); if (r.status === 503) throw new Error('busy'); if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
-      .then(function(j){ return (j.releases || []).map(fromMB).sort(function(a, b){ return (b.vinyl - a.vinyl) || (b.score - a.score); }); });
-  }).catch(function(e){
-    // MusicBrainz answers "busy" when asked too fast; wait and try once more
-    if (e && e.message === 'busy' && !retried) return wait(2000).then(function(){ return mbQuery(q, limit, true); });
-    throw e;
+    return fetch((rg ? MB_RG : MB) + '?query=' + encodeURIComponent(q) + '&fmt=json&limit=' + (limit || 25), {headers:{Accept:'application/json'}, signal: ctl ? ctl.signal : undefined})
+      .then(function(r){
+        clearTimeout(to);
+        if (r.status === 503 || r.status === 429 || r.status === 502 || r.status === 504) throw new Error('busy');
+        if (!r.ok) throw new Error('http ' + r.status);
+        return r.json();
+      }, function(){ clearTimeout(to); throw new Error('net'); });
+  }).then(function(j){
+    if (rg) return (j['release-groups'] || []).map(fromRG);
+    return (j.releases || []).map(fromMB).sort(function(a, b){ return (b.vinyl - a.vinyl) || (b.score - a.score); });
   });
+}
+// MusicBrainz turns away requests when it's busy. Retry quietly (1.5s, 3s, 6s) before giving up.
+// Errors: 'busy' (it answered busy), 'offline' (phone has no connection), 'net' (couldn't reach it).
+function mbQuery(q, limit, onRetry, kind){
+  var sawBusy = false;
+  function attempt(i){
+    return mbOnce(q, limit, kind).catch(function(e){
+      var kind = e && e.message;
+      if (kind === 'busy') sawBusy = true;
+      var offline = navigator.onLine === false;
+      if ((kind === 'busy' || kind === 'net') && !offline && i < MB_RETRY.length) {
+        if (onRetry) { try { onRetry(i + 1); } catch (x) {} }
+        return wait(MB_RETRY[i]).then(function(){ return attempt(i + 1); });
+      }
+      if (offline) throw new Error('offline');
+      if (kind === 'net' && sawBusy) throw new Error('busy');
+      throw e;
+    });
+  }
+  return attempt(0);
+}
+function stillLooking(root){ var el = root && root.querySelector('.mbwait'); if (el) el.textContent = 'Still looking…'; }
+function mbFailText(e, tail){
+  var k = e && e.message;
+  if (k === 'busy') return 'MusicBrainz is busy right now. Try again in a minute' + tail;
+  if (k === 'offline') return 'No connection. Check your signal and try again' + tail;
+  return 'Couldn’t reach MusicBrainz. Try again in a minute' + tail;
 }
 function fromMB(r){
   var ac = (r['artist-credit'] || []).map(function(c){ return (c.name || (c.artist && c.artist.name) || '') + (c.joinphrase || ''); }).join('').trim();
@@ -506,6 +548,24 @@ function fromMB(r){
     vinyl: /vinyl/i.test(fmt) ? 1 : 0, score: +r.score || 0
   };
 }
+function fromRG(g){
+  var ac = (g['artist-credit'] || []).map(function(c){ return (c.name || (c.artist && c.artist.name) || '') + (c.joinphrase || ''); }).join('').trim();
+  return {
+    rgid: g.id || '', artist: ac, title: g.title || '', year: (g['first-release-date'] || '').slice(0, 4),
+    type: g['primary-type'] || '', extra: (g['secondary-types'] || []).join(', '), score: +g.score || 0
+  };
+}
+function catKey(s){ return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+function catnoQuery(cat, artist){
+  var c = luceneSafe(cat).replace(/\s+/g, ' '), v = [c], tight = c.replace(/[\s.\-\/]/g, ''), spaced = c.replace(/[.\-\/]/g, ' ').replace(/\s+/g, ' ');
+  if (tight && v.indexOf(tight) === -1) v.push(tight);
+  if (spaced && v.indexOf(spaced) === -1) v.push(spaced);
+  var dashed = c.replace(/^([A-Za-z]+)\s*(\d)/, '$1-$2'); if (v.indexOf(dashed) === -1) v.push(dashed);
+  var q = '(' + v.map(function(x){ return 'catno:"' + x + '"'; }).join(' OR ') + ')';
+  if (artist) q += ' AND artist:"' + luceneSafe(artist) + '"';
+  return q;
+}
+function rgQuery(artist){ return 'artist:"' + luceneSafe(artist) + '" AND (primarytype:album OR primarytype:ep)'; }
 function barcodeQuery(code){
   var d = digits(code), v = [d];
   if (d.length === 13 && d.charAt(0) === '0') v.push(d.slice(1));
@@ -619,6 +679,8 @@ function head(t){ return '<div class="sheet-head"><h2>' + esc(t) + '</h2><button
 var ICON = {
   scan:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>',
   find:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>',
+  cat:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V4h8l10 10-8 8L3 12z"/><path d="M7.5 8h.01"/><path d="M10 14l2 2M12 12l2 2"/></svg>',
+  stack:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="14" height="14" rx="1.5"/><path d="M3 7v13a1 1 0 0 0 1 1h13"/><circle cx="13" cy="10" r="3"/></svg>',
   pen:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg>'
 };
 
@@ -628,7 +690,94 @@ function addMenu(target){
   openSheet(head(w ? 'Add to want list' : 'Add a record') +
     '<button class="menu-btn" data-act="addScan" data-target="' + target + '"><span class="menu-ico r">' + ICON.scan + '</span><span><b>Scan the barcode</b><span>Fills in the details for you</span></span></button>' +
     '<button class="menu-btn" data-act="addFind" data-target="' + target + '"><span class="menu-ico">' + ICON.find + '</span><span><b>Search by artist & title</b><span>Pick the right pressing from a list</span></span></button>' +
+    '<button class="menu-btn" data-act="addCat" data-target="' + target + '"><span class="menu-ico">' + ICON.cat + '</span><span><b>Search by catalog number</b><span>The number on the spine or label, like ST-2653</span></span></button>' +
+    '<button class="menu-btn" data-act="addQuick" data-target="' + target + '"><span class="menu-ico r">' + ICON.stack + '</span><span><b>Quick add from an artist</b><span>Tap albums off a list to work through a shelf</span></span></button>' +
     '<button class="menu-btn" data-act="addHand" data-target="' + target + '"><span class="menu-ico m">' + ICON.pen + '</span><span><b>Enter it by hand</b><span>For anything the lookup can\u2019t find</span></span></button>');
+}
+
+/* ---------- catalog number search ---------- */
+function catSheet(target, cat, artist){
+  openSheet(head('Search by catalog number') +
+    '<p class="small muted">Look on the spine or the record label for a code like ST-2653 or BSK 3010.</p>' +
+    '<form id="catForm" data-target="' + target + '" autocomplete="off">' +
+    '<label class="field"><span>Catalog #</span><input name="catno" value="' + esc(cat || '') + '" placeholder="ST-2653" autocapitalize="characters" spellcheck="false"></label>' +
+    '<label class="field"><span>Artist (optional, narrows it down)</span><input name="artist" value="' + esc(artist || '') + '"></label>' +
+    '<button class="btn block" type="submit">Search</button></form><div id="catOut" class="result"></div>');
+}
+function submitCat(f){
+  var c = f.elements.catno.value.trim(), a = f.elements.artist.value.trim();
+  if (!catKey(c)) { toast('Type the catalog number.'); return; }
+  var k = catKey(c);
+  lookupAndPick(f.dataset.target, catnoQuery(c, a), {out: $('#catOut'), limit: 60, sort: function(list){
+    return list.slice().sort(function(x, y){ return ((catKey(y.catno) === k) - (catKey(x.catno) === k)) || (y.vinyl - x.vinyl) || (y.score - x.score); });
+  }});
+}
+
+/* ---------- quick add: pick albums off an artist's list ---------- */
+var QA = {target:'rec', artist:'', list:[], added:{}, count:0, seq:0};
+function quickSheet(target){
+  QA.target = target; QA.count = 0; QA.added = {};
+  openSheet(head('Quick add') +
+    '<p class="small muted" id="qaHelp">Type an artist, then tap each album you have. It goes straight into your ' + (target === 'want' ? 'want list' : 'crate') + ' and the list stays open for the next one.</p>' +
+    '<form id="quickForm" autocomplete="off"><label class="field"><span>Artist</span><input name="artist" id="qaArtist" placeholder="Fleetwood Mac"></label>' +
+    '<div class="btns"><button class="btn" type="submit">Show albums</button><button class="btn plain" type="button" data-act="qaNext">Next artist</button></div></form>' +
+    '<p class="qa-count" id="qaCount" hidden></p><div id="qaOut" class="result"></div>');
+  setTimeout(function(){ try { $('#qaArtist').focus(); } catch (e) {} }, 300);
+}
+function qaHave(c){ return sameAlbum(QA.target === 'want' ? S.wants : S.records, c.artist, c.title).length > 0; }
+function qaRow(c, i){
+  var have = qaHave(c), just = QA.added[i];
+  var meta = [c.year, c.type && c.type !== 'Album' ? c.type : '', c.extra].filter(Boolean).join(' \u00b7 ');
+  return '<li><button class="item wrap qa' + (have ? ' have' : '') + '" data-act="qaAdd" data-i="' + i + '">' + coverHTML(c) +
+    '<span class="it"><span class="t">' + esc(c.title) + '</span>' + (meta ? '<small>' + esc(meta) + '</small>' : '') + '</span>' +
+    '<span class="qa-tag">' + (just ? 'Added' : have ? (QA.target === 'want' ? 'Wanted' : 'Have it') : '+ Add') + '</span></button></li>';
+}
+function qaRender(){
+  var out = $('#qaOut'); if (!out) return;
+  var main = [], more = [];
+  QA.list.forEach(function(c, i){ (c.extra ? more : main).push(qaRow(c, i)); });
+  var h = '<p class="small muted">' + QA.list.length + ' release' + (QA.list.length === 1 ? '' : 's') + ' by ' + esc(QA.artist) + ', oldest first.</p><ul class="list">' + main.join('') + '</ul>';
+  if (more.length) h += '<details><summary>Show ' + more.length + ' live albums, compilations and others</summary><ul class="list" style="margin-top:8px">' + more.join('') + '</ul></details>';
+  h += '<p class="small muted">Each one goes in without pressing details. Tap it in your crate later to add the label, grade or price.</p>';
+  out.innerHTML = h;
+}
+function submitQuick(f){
+  var a = f.elements.artist.value.trim(), out = $('#qaOut');
+  if (!a) { toast('Type an artist.'); return; }
+  try { f.elements.artist.blur(); } catch (e) {}
+  var seq = ++QA.seq;
+  out.innerHTML = '<p><span class="spinner"></span> <span class="mbwait">Looking up ' + esc(a) + '\u2026</span></p>';
+  mbQuery(rgQuery(a), 100, function(){ if (seq === QA.seq) stillLooking(out); }, 'rg').then(function(list){
+    if (seq !== QA.seq || !$('#qaOut')) return;
+    var k = sortName(a);
+    var exact = list.filter(function(c){ return sortName(c.artist) === k; });
+    list = (exact.length ? exact : list.filter(function(c){ var n = sortName(c.artist); return n.indexOf(k) !== -1 || k.indexOf(n) !== -1; }));
+    var seen = {};
+    list = list.filter(function(c){ var key = sortName(c.title) + '|' + c.type + '|' + c.extra; if (seen[key]) return false; seen[key] = 1; return true; });
+    list.sort(function(x, y){ return (x.year || '9999').localeCompare(y.year || '9999') || x.title.localeCompare(y.title); });
+    QA.artist = exact.length ? exact[0].artist : a; QA.list = list; QA.added = {};
+    if (!list.length) { out.innerHTML = '<p>No albums found for \u201c' + esc(a) + '\u201d. Check the spelling, or search by name instead.</p><div class="btns"><button class="btn plain" data-act="addFind" data-target="' + QA.target + '">Search by name</button></div>'; return; }
+    qaRender();
+  }).catch(function(e){
+    if (seq !== QA.seq || !$('#qaOut')) return;
+    out.innerHTML = '<p>' + mbFailText(e, '.') + '</p>';
+  });
+}
+function qaAddItem(i, again){
+  var c = QA.list[i]; if (!c) return;
+  var w = QA.target === 'want';
+  if (!again && (QA.added[i] || qaHave(c))) {
+    ask('\u201c' + c.title + '\u201d is already in your ' + (w ? 'want list' : 'crate') + '. Add another copy?', 'Add copy').then(function(ok){ if (ok) qaAddItem(i, true); });
+    return;
+  }
+  var item = {id: uid(), added: nowISO(), artist: c.artist, title: c.title, year: c.year, rgid: c.rgid, format: 'Vinyl'};
+  (w ? S.wants : S.records).push(clean(item, w ? WANT_F : REC_F));
+  save(); render();
+  QA.added[i] = true; QA.count++;
+  var btn = document.querySelector('#qaOut [data-i="' + i + '"]');
+  if (btn) { var li = btn.parentNode; li.outerHTML = qaRow(c, i); }
+  var n = $('#qaCount'); if (n) { n.hidden = false; n.textContent = QA.count + ' added so far'; }
+  toast('Added ' + c.title + '.');
 }
 
 function findSheet(target, artist, title){
@@ -642,13 +791,14 @@ function findSheet(target, artist, title){
 function lookupAndPick(target, query, opts){
   opts = opts || {};
   var out = opts.out;
-  var loading = '<p><span class="spinner"></span> Looking it up…</p>';
+  var loading = '<p><span class="spinner"></span> <span class="mbwait">Looking it up…</span></p>';
   if (out) out.innerHTML = loading; else openSheet(head('Looking it up') + '<div id="pickOut">' + loading + '</div>');
-  return mbQuery(query, opts.limit).then(function(c){
+  return mbQuery(query, opts.limit, function(){ stillLooking(out || $('#pickOut')); }).then(function(c){
+    if (opts.sort) c = opts.sort(c);
     if (opts.barcode && c.length === 1) { formSheet(target, Object.assign({}, c[0], {barcode: c[0].barcode || opts.barcode})); return; }
     pickSheet(target, c, opts);
   }).catch(function(e){
-    var msg = '<p>' + (e && e.message === 'busy' ? 'MusicBrainz is busy right now. Try again in a minute, or enter it by hand.' : 'Couldn\u2019t reach MusicBrainz. Check your signal and try again, or enter it by hand.') + '</p>' +
+    var msg = '<p>' + mbFailText(e, ', or enter it by hand.') + '</p>' +
       '<button class="btn plain block" data-act="addHand" data-target="' + target + '"' + (opts.barcode ? ' data-barcode="' + esc(opts.barcode) + '"' : '') + '>Enter by hand</button>';
     if (out) out.innerHTML = msg; else openSheet(head('No connection') + msg);
   });
@@ -662,12 +812,12 @@ function pickSheet(target, cands, opts){
       '<span class="it"><b>' + esc(c.artist) + '</b><span class="t">' + esc(c.title) + '</span><small>' + esc(candLine(c)) + '</small></span></button></li>';
   };
   var nv = 0; cands.forEach(function(c){ if (c.vinyl) nv++; });
-  var hideRest = !opts.barcode && nv > 0 && nv < cands.length;
+  var hideRest = !opts.barcode && !opts.sort && nv > 0 && nv < cands.length;
   var html = cands.length ?
     '<p class="small muted">' + (opts.barcode ? cands.length + ' releases share barcode ' + esc(opts.barcode) + '.' : (hideRest ? nv + ' vinyl release' + (nv === 1 ? '' : 's') + ' found.' : cands.length + ' found.')) + ' Check the label and catalog number on your copy.</p><ul class="list">' +
     cands.map(function(c, i){ return (!hideRest || c.vinyl) ? row(c, i) : ''; }).join('') + '</ul>' +
     (hideRest ? '<details><summary>Show ' + (cands.length - nv) + ' CD and other releases</summary><ul class="list" style="margin-top:8px">' + cands.map(function(c, i){ return c.vinyl ? '' : row(c, i); }).join('') + '</ul></details>' : '')
-    : '<p>' + (opts.barcode ? 'MusicBrainz doesn\u2019t know barcode <b>' + esc(opts.barcode) + '</b> yet. Search by name instead, or enter it by hand.' : 'Nothing matched. Try fewer words, or enter it by hand.') + '</p>';
+    : '<p>' + (opts.barcode ? 'MusicBrainz doesn\u2019t know barcode <b>' + esc(opts.barcode) + '</b> yet. Search by name instead, or enter it by hand.' : (opts.sort ? 'No release has that catalog number in MusicBrainz. Check it against the spine, try it without the letters, or search by name.' : 'Nothing matched. Try fewer words, or enter it by hand.')) + '</p>';
   html += '<div class="btns">' + (opts.barcode ? '<button class="btn" data-act="addFind" data-target="' + target + '">Search by name</button>' : '') +
     '<button class="btn plain" data-act="addHand" data-target="' + target + '"' + (opts.barcode ? ' data-barcode="' + esc(opts.barcode) + '"' : '') + '>Enter by hand</button></div>';
   if (opts.out) opts.out.innerHTML = html; else openSheet(head(t) + html);
@@ -749,7 +899,7 @@ function runDig(input, quiet){
   var state = {code: d, owned: owned, wanted: wanted, cands: null, err: false, loading: true};
   out.innerHTML = digHTML(state);
   if (!quiet) out.scrollIntoView && out.scrollIntoView({block:'start', behavior:'smooth'});
-  mbQuery(barcodeQuery(d)).then(function(c){ state.cands = c; }).catch(function(e){ state.err = (e && e.message === 'busy') ? 'busy' : 'net'; }).then(function(){
+  mbQuery(barcodeQuery(d), 25, function(){ if (seq === digSeq) stillLooking(out); }).then(function(c){ state.cands = c; }).catch(function(e){ state.err = e || new Error('net'); }).then(function(){
     if (seq !== digSeq) return;
     var keep = $('#cmpPrice') ? $('#cmpPrice').value : '';
     state.loading = false; out.innerHTML = digHTML(state); wireCompare();
@@ -766,7 +916,7 @@ function digHTML(s){
   var wanted = s.wanted.concat(wantByName);
   if (s.owned.length) h += '<span class="stamp own">In your crate</span>' + miniList(s.owned, 'editRec');
   else if (other.length) h += '<span class="stamp other">You have another pressing</span>' + miniList(other, 'editRec');
-  else if (s.loading) h += '<span class="stamp unk">Not logged</span><p class="small muted">No record in your crate has barcode ' + esc(s.code) + '. <span class="spinner"></span> Checking the name…</p>';
+  else if (s.loading) h += '<span class="stamp unk">Not logged</span><p class="small muted">No record in your crate has barcode ' + esc(s.code) + '. <span class="spinner"></span> <span class="mbwait">Checking the name…</span></p>';
   else h += '<span class="stamp new">Not in your crate</span>';
   if (wanted.length) {
     h += '<div class="rcard"><span class="stamp want">On your want list</span>' + miniList(wanted, 'editWant', true);
@@ -778,7 +928,7 @@ function digHTML(s){
     h += '<div class="rcard"><div class="head">' + coverHTML(top, true) + '<span class="it"><b>' + esc(top.artist) + '</b><span class="t">' + esc(top.title) + '</span><small>' + esc(candLine(top)) + '</small></span></div>' +
       (s.cands.length > 1 ? '<p class="small muted">' + s.cands.length + ' releases share this barcode. You\u2019ll pick the pressing when you add it.</p>' : '') + '</div>';
   } else if (!top && !s.loading && !s.owned.length) {
-    h += '<p class="small">' + (s.err ? (s.err === 'busy' ? 'MusicBrainz is busy right now, so I couldn\u2019t look up the name. Check again in a minute.' : 'Couldn\u2019t look up the name (no signal?).') + ' The check above used only what\u2019s saved on this phone.' : 'MusicBrainz doesn\u2019t know barcode ' + esc(s.code) + ', so I can\u2019t check the name. The check above used the barcode only.') + '</p>';
+    h += '<p class="small">' + (s.err ? 'I couldn\u2019t look up the name. ' + mbFailText(s.err, '.') + ' The check above used only what\u2019s saved on this phone.' : 'MusicBrainz doesn\u2019t know barcode ' + esc(s.code) + ', so I can\u2019t check the name. The check above used the barcode only.') + '</p>';
   }
   if (!s.loading) {
     h += '<div class="btns">';
@@ -940,6 +1090,10 @@ var ACT = {
   addMenu: function(){ addMenu(tab === 'wants' ? 'want' : 'rec'); },
   addScan: function(b){ var t = b.dataset.target; closeSheet(); openScanner(function(code){ lookupAndPick(t, barcodeQuery(code), {barcode: code}); }); },
   addFind: function(b){ findSheet(b.dataset.target); },
+  addCat: function(b){ catSheet(b.dataset.target); },
+  addQuick: function(b){ quickSheet(b.dataset.target); },
+  qaAdd: function(b){ qaAddItem(+b.dataset.i); },
+  qaNext: function(){ var a = $('#qaArtist'); if (!a) return; a.value = ''; QA.list = []; QA.seq++; $('#qaOut').innerHTML = ''; try { a.focus(); } catch (e) {} },
   addHand: function(b){ formSheet(b.dataset.target, {barcode: b.dataset.barcode || ''}); },
   pickCand: function(b){ var c = lastCands[+b.dataset.i]; if (c) formSheet(b.dataset.target, Object.assign({}, c, {barcode: c.barcode || b.dataset.barcode || ''})); },
   editRec: function(b){ var r = findRec(b.dataset.id); if (r) formSheet('rec', r); },
@@ -995,6 +1149,8 @@ document.addEventListener('submit', function(e){
   var f = e.target; e.preventDefault();
   if (f.id === 'itemForm') submitItem(f);
   else if (f.id === 'findForm') submitFind(f);
+  else if (f.id === 'catForm') submitCat(f);
+  else if (f.id === 'quickForm') submitQuick(f);
   else if (f.id === 'digForm') { $('#digInput').blur(); runDig($('#digInput').value); }
   else if (f.id === 'scanTypeForm') {
     var d = digits($('#scanType').value);

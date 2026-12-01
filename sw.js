@@ -1,5 +1,5 @@
 // Crate Digger offline shell. Network first for the page so updates show up; cache as fallback.
-var CACHE = 'crate-digger-2026-11-30';
+var CACHE = 'crate-digger-2026-12-01';
 var SHELL = ['./', 'index.html', 'zxing.min.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', function(e){ e.waitUntil(caches.open(CACHE).then(function(c){ return c.addAll(SHELL); }).then(function(){ return self.skipWaiting(); })); });
 self.addEventListener('activate', function(e){ e.waitUntil(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return k !== CACHE; }).map(function(k){ return caches.delete(k); })); }).then(function(){ return self.clients.claim(); })); });
