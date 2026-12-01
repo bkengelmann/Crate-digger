@@ -205,6 +205,13 @@ details.grp summary small{font-weight:600;color:var(--ink2)}
 details.grp summary small:after{content:" \25be";color:var(--teal-d)}
 details.grp[open] summary small:after{content:" \25b4"}
 details.grp > .list{margin-top:10px}
+.ocr-pick{position:relative;margin-bottom:12px}
+.ocr-pick svg{width:22px;height:22px}
+.ocr-pic{position:relative;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;border:2px solid var(--line);border-radius:12px;overflow:hidden;background:var(--paper2);margin-bottom:8px}
+.ocr-pic img{display:block;width:100%;height:auto;pointer-events:none}
+.ocr-box{position:absolute;border:3px solid var(--rust);background:rgba(184,70,27,.14);border-radius:4px;pointer-events:none}
+.ocr-msg{min-height:20px}
+.ocr-lbl{margin:4px 0 6px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 12px}
 .chip{font:inherit;font-weight:700;font-size:14px;min-height:36px;padding:6px 14px;border-radius:999px;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 .chip[aria-pressed="true"]{background:var(--teal);border-color:var(--teal);color:#fbf3e2}
@@ -379,7 +386,7 @@ details.grp > .list{margin-top:10px}
 <script>
 (function(){
 'use strict';
-var VERSION = '2026-12-01d';
+var VERSION = '2026-12-02';
 var KEY = 'crate-digger-v1';
 var MB = 'https://musicbrainz.org/ws/2/release/';
 var MB_RG = 'https://musicbrainz.org/ws/2/release-group/';
@@ -742,6 +749,8 @@ var ICON = {
   find:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>',
   cat:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V4h8l10 10-8 8L3 12z"/><path d="M7.5 8h.01"/><path d="M10 14l2 2M12 12l2 2"/></svg>',
   stack:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="14" height="14" rx="1.5"/><path d="M3 7v13a1 1 0 0 0 1 1h13"/><circle cx="13" cy="10" r="3"/></svg>',
+  camera:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg>',
+  read:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 9h10M7 12h7M7 15h9"/></svg>',
   pen:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg>'
 };
 
@@ -750,6 +759,7 @@ function addMenu(target){
   var w = target === 'want';
   openSheet(head(w ? 'Add to want list' : 'Add a record') +
     '<button class="menu-btn" data-act="addScan" data-target="' + target + '"><span class="menu-ico r">' + ICON.scan + '</span><span><b>Scan the barcode</b><span>Fills in the details for you</span></span></button>' +
+    '<button class="menu-btn" data-act="addRead" data-target="' + target + '"><span class="menu-ico r">' + ICON.read + '</span><span><b>Read the label or spine</b><span>Snap a photo and it reads the catalog number and name</span></span></button>' +
     '<button class="menu-btn" data-act="addFind" data-target="' + target + '"><span class="menu-ico">' + ICON.find + '</span><span><b>Search by artist & title</b><span>Pick the right pressing from a list</span></span></button>' +
     '<button class="menu-btn" data-act="addCat" data-target="' + target + '"><span class="menu-ico">' + ICON.cat + '</span><span><b>Search by catalog number</b><span>The number on the spine or label, like ST-2653</span></span></button>' +
     '<button class="menu-btn" data-act="addQuick" data-target="' + target + '"><span class="menu-ico r">' + ICON.stack + '</span><span><b>Quick add from an artist</b><span>Tap albums off a list to work through a shelf</span></span></button>' +
@@ -861,6 +871,300 @@ function qaAddItem(i, again){
   toast('Added ' + c.title + '.');
 }
 
+/* ---------- read a label or spine photo, on the phone (nothing is uploaded) ---------- */
+/* ---------- read a label photo: pick out numbers and words ---------- */
+var OCR_NOISE = /^(stereo|mono|monaural|side|rpm|lp|ep|recorded|produced|producer|arranged|arrangement|conducted|vocal|instrumental|time|from|the lp|album|made|printed|manufactured|distributed|marketed|all|rights|reserved|unauthorized|copying|public|performance|broadcasting|prohibited|records?|inc|ltd|co|corp|music|publishing|publ|pub|bmi|ascap|sesac|prs|mcps|gema|stemra|sacem|marcas|reg|registradas|trademark|tm|columbia|capitol|epic|warner|bros|atlantic|elektra|asylum|motown|decca|rca|victor|mercury|polydor|island|apple|reprise|chess|stax|verve|vertigo|emi|parlophone|a&m|abc|mca|liberty|imperial|dot|london|harvest|chrysalis|virgin|sire|geffen|arista|in|by|and|of|for|on|with|a|an|to|is|time|intro|ltd\.|u\.s\.a|usa|england|canada|germany|japan|holland|france|stereophonic|high|fidelity|hi-fi|long|playing|microgroove|unbreakable|disc|side1|side2|one|two|vinyl|limited|edition)$/;
+var OCR_JUNK_LINE = /©|℗|\(p\)|\(c\)|produced by|recorded (at|in|by)|arranged by|made in|printed in|manufactured|all rights|unauthori[sz]ed|bmi\b|ascap\b|sesac\b|publishing|music,? inc|time:|intro|from the (lp|album)|\blp\b|\bin (england|u\.?s\.?a|canada|germany|japan|holland)\b|marcas reg|trade ?mark|\bstereo\b|\bmono\b|\brpm\b|side [12ab]\b/i;
+function ocrCatRe(){ return /[^A-Z0-9]([A-Z]{1,6}[ .\-]?[0-9O][0-9O]+[A-Z0-9]*(?:[ .\-][0-9]{1,6}[A-Z]?)?|[0-9]{1,3}[.\-][0-9]{3,6}(?:[.\-][0-9]{1,3})?|[0-9]{4,7})(?=[^A-Z0-9])/g; }
+function ocrCatsFrom(lines){
+  var found = {}, maxH = 1;
+  lines.forEach(function(l){ maxH = Math.max(maxH, l.h || 1); });
+  lines.forEach(function(l){
+    var s = ' ' + String(l.text).toUpperCase().replace(/[‐-―_~]/g, '-') + ' ';
+    var re = ocrCatRe(), m;
+    while ((m = re.exec(s))) {
+      var raw = m[1], c = raw;
+      // in the number part, an O is a zero
+      c = c.replace(/([0-9O])O|O([0-9])/g, function(x){ return x.replace(/O/g, '0'); }).replace(/^([A-Z]*?)([0-9])/, '$1$2');
+      c = c.replace(/([0-9])\.([0-9])/g, '$1-$2');
+      var digits = (c.match(/[0-9]/g) || []).length, letters = (c.match(/[A-Z]/g) || []).length;
+      if (digits < 3) continue;
+      if (/^(19|20)[0-9]{2}$/.test(c)) continue;
+      if (/^(STEREO|MONO|SIDE|RPM|LP|TIME|NO|VOL|PART|TRACK|CD)\b/.test(c.replace(/[ .\-]?[0-9].*$/, ''))) continue;
+      if (letters > 6) continue;
+      var dashed = /[0-9]-[0-9]/.test(c), score = (l.h || 1) / maxH * 60 + (l.conf || 0) / 3 + (letters ? 10 : 0) + (dashed ? 15 : 0) - (letters || dashed ? 0 : 10);
+      var k = c.replace(/[^A-Z0-9]/g, '');
+      if (!found[k] || found[k].score < score) found[k] = {cat: c, score: score};
+    }
+  });
+  return Object.keys(found).map(function(k){ return found[k]; }).sort(function(a, b){ return b.score - a.score; }).map(function(x){ return x.cat; });
+}
+function ocrWordsFrom(lines, cats){
+  var catK = {}; (cats || []).forEach(function(c){ catK[c.replace(/[^A-Z0-9]/g, '')] = 1; });
+  var seen = {}, out = [];
+  lines.forEach(function(l){
+    if ((l.conf || 0) < 55) return;
+    var t = String(l.text).trim();
+    if (/^[\(\[]/.test(t) || OCR_JUNK_LINE.test(t)) return;
+    // blank out anything shaped like a catalog number, so BSK 3010 doesn't leave BSK behind
+    var up = ' ' + t.toUpperCase() + ' ', re = ocrCatRe(), m, cut = t.split('');
+    while ((m = re.exec(up))) { if ((m[1].match(/[0-9O]/g) || []).length >= 3) for (var j = m.index; j < m.index + m[1].length && j < cut.length; j++) cut[j] = ' '; }
+    t = cut.join('').trim();
+    var words = t.split(/\s+/).map(function(w){ return w.replace(/^[^A-Za-z0-9&']+|[^A-Za-z0-9&'!?.]+$/g, '').replace(/\.$/, ''); }).filter(function(w){
+      if (!w) return false;
+      if (catK[w.toUpperCase().replace(/[^A-Z0-9]/g, '')]) return false;
+      if (/[0-9]/.test(w)) return false;
+      if (w.length === 1 && !/^[&AI]$/i.test(w)) return false;
+      return true;
+    });
+    // drop a catalog number that was split over two words, like BSK 3010
+    var clean = words.join(' ');
+    var letters = (clean.match(/[A-Za-z]/g) || []).length;
+    if (letters < 3) return;
+    var real = words.filter(function(w){ return w.length > 1 && !OCR_NOISE.test(w.toLowerCase()); });
+    if (!real.length) return;
+    // mostly letters, not a smear of symbols
+    var raw = t.replace(/\s/g, ''), ratio = letters / Math.max(1, raw.length);
+    if (ratio < 0.6) return;
+    var key = clean.toLowerCase();
+    if (seen[key]) return; seen[key] = 1;
+    out.push({text: clean, h: l.h || 0, conf: l.conf || 0});
+  });
+  out.sort(function(a, b){ return (b.h - a.h) || (b.conf - a.conf); });
+  return out.map(function(x){ return x.text; });
+}
+function ocrScore(lines){
+  var s = 0;
+  lines.forEach(function(l){ if ((l.conf || 0) < 70) return; String(l.text).split(/\s+/).forEach(function(w){ var a = w.replace(/[^A-Za-z0-9]/g, ''); if (a.length >= 2) s += a.length; }); });
+  return s;
+}
+// order-agnostic name search from words read off a label
+function ocrTerms(s){ return String(s || '').toLowerCase().replace(/[+\-&|!(){}\[\]^"~*?:\\\/.,;]/g, ' ').replace(/\s+/g, ' ').trim(); }
+function wordsQuery(a, t){
+  var A = ocrTerms(a), T = ocrTerms(t);
+  if (A && T) return '((artist:(' + A + ') AND release:(' + T + ')) OR (artist:(' + T + ') AND release:(' + A + ')))';
+  var W = A || T; return '(artist:(' + W + ') AND release:(' + W + '))';
+}
+var OCR = {worker: null, loading: null, img: null, url: '', deg: 0, target: 'rec', seq: 0, busy: false, cats: [], words: [], next: 'artist', last: '', onLog: null};
+function ocrLoadLib(){
+  if (window.Tesseract) return Promise.resolve();
+  return new Promise(function(res, rej){
+    var s = document.createElement('script'); s.src = 'ocr/tesseract.min.js';
+    s.onload = function(){ res(); }; s.onerror = function(){ rej(new Error('lib')); };
+    document.head.appendChild(s);
+  });
+}
+function ocrWorker(){
+  if (OCR.worker) return Promise.resolve(OCR.worker);
+  if (OCR.loading) return OCR.loading;
+  var base = new URL('ocr/', location.href).href;
+  OCR.loading = ocrLoadLib().then(function(){
+    return window.Tesseract.createWorker('eng', 1, {workerPath: base + 'worker.min.js', corePath: base, langPath: base, workerBlobURL: false, gzip: true,
+      logger: function(m){ if (OCR.onLog) OCR.onLog(m); }});
+  }).then(function(w){ OCR.worker = w; OCR.loading = null; return w; }, function(e){ OCR.loading = null; throw e; });
+  return OCR.loading;
+}
+// Copy (part of) the photo onto a canvas, turned by deg, keeping the brightest of red/green/blue
+// so dark print stands out on colored labels, then stretch the contrast.
+function ocrCanvas(im, deg, box){
+  var W = im.naturalWidth || im.width, H = im.naturalHeight || im.height;
+  var b = box || {x: 0, y: 0, w: W, h: H};
+  var s = box ? Math.max(1, Math.min(3, 1200 / Math.max(b.w, b.h))) : Math.min(1, 1800 / Math.max(W, H));
+  var cw = Math.max(1, Math.round(b.w * s)), ch = Math.max(1, Math.round(b.h * s)), side = deg % 180 !== 0;
+  var c = document.createElement('canvas'); c.width = side ? ch : cw; c.height = side ? cw : ch;
+  var x = c.getContext('2d', {willReadFrequently: true}); if (!x) return c;
+  x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  x.translate(c.width / 2, c.height / 2); x.rotate(deg * Math.PI / 180);
+  x.drawImage(im, b.x, b.y, b.w, b.h, -cw / 2, -ch / 2, cw, ch);
+  x.setTransform(1, 0, 0, 1, 0, 0);
+  var d = x.getImageData(0, 0, c.width, c.height), p = d.data, n = c.width * c.height, hist = new Uint32Array(256), i, v;
+  for (i = 0; i < p.length; i += 4) { v = p[i] > p[i + 1] ? p[i] : p[i + 1]; if (p[i + 2] > v) v = p[i + 2]; p[i] = v; hist[v]++; }
+  var lo = 0, hi = 255, acc = 0;
+  for (v = 0; v < 256; v++) { acc += hist[v]; if (acc >= n * 0.01) { lo = v; break; } }
+  for (acc = 0, v = 255; v >= 0; v--) { acc += hist[v]; if (acc >= n * 0.01) { hi = v; break; } }
+  var span = Math.max(1, hi - lo);
+  for (i = 0; i < p.length; i += 4) { v = (p[i] - lo) * 255 / span; v = v < 0 ? 0 : v > 255 ? 255 : v; p[i] = p[i + 1] = p[i + 2] = v; p[i + 3] = 255; }
+  x.putImageData(d, 0, 0);
+  return c;
+}
+function ocrLines(w, canvas, psm){
+  return w.setParameters({tessedit_pageseg_mode: psm}).then(function(){ return w.recognize(canvas, {}, {text: true, blocks: true}); }).then(function(r){
+    var o = [];
+    ((r && r.data && r.data.blocks) || []).forEach(function(b){ (b.paragraphs || []).forEach(function(p){ (p.lines || []).forEach(function(l){
+      o.push({text: String(l.text || '').trim(), conf: Math.round(l.confidence || 0), h: l.bbox ? l.bbox.y1 - l.bbox.y0 : 0});
+    }); }); });
+    return o;
+  });
+}
+// Read at the photo's turn first; if little comes out, try it turned each way and keep the best.
+function ocrBest(w, box, psm, enough){
+  var degs = [OCR.deg, 0, 90, 270].filter(function(d, k, a){ return a.indexOf(d) === k; }).slice(0, 3), i = 0, best = null;
+  function step(){
+    var d = degs[i++];
+    return ocrLines(w, ocrCanvas(OCR.img, d, box), psm).then(function(r){
+      var s = ocrScore(r);
+      if (!best || s > best.s) best = {d: d, s: s, r: r};
+      if (best.s >= enough || i >= degs.length) return best;
+      return step();
+    });
+  }
+  return step();
+}
+function ocrMsg(t, spin){ var m = $('#ocrMsg'); if (m) m.innerHTML = (spin ? '<span class="spinner"></span> ' : '') + esc(t); }
+function ocrLogger(m){
+  var pct = typeof m.progress === 'number' && m.progress > 0 && m.progress < 1 ? ' ' + Math.round(m.progress * 100) + '%' : '';
+  if (/loading|initializ/.test(m.status || '')) ocrMsg('Getting the text reader ready (first time only, about 7 MB)…' + pct, true);
+  else if (m.status === 'recognizing text') ocrMsg('Reading the photo…' + pct, true);
+}
+function ocrSheet(target){
+  OCR.target = target; OCR.seq++; OCR.cats = []; OCR.words = []; OCR.busy = false; OCR.next = 'artist';
+  openSheet(head('Read the label or spine') +
+    '<p class="small muted">Take a close, straight-on photo of the spine, or of the label where the catalog number is. It’s read right here on your phone, nothing is uploaded.</p>' +
+    '<label class="btn block ocr-pick">' + ICON.camera + '<span class="ocr-pick-t">Take or choose a photo</span><input type="file" accept="image/*" class="ocr-file" hidden></label>' +
+    '<div id="ocrWork" hidden>' +
+      '<div class="ocr-pic" id="ocrPicWrap"><img id="ocrPic" alt="Your photo"><div class="ocr-box" id="ocrBox" hidden></div></div>' +
+      '<p class="small muted ocr-msg" id="ocrMsg"></p>' +
+      '<form id="ocrForm" autocomplete="off">' +
+        '<div id="ocrChips"></div>' +
+        '<label class="field"><span>Catalog #</span><input name="catno" placeholder="BSK 3010" autocapitalize="characters" spellcheck="false"></label>' +
+        '<label class="field"><span>Artist</span><input name="artist" data-ocr="artist" placeholder="Fleetwood Mac"></label>' +
+        '<label class="field"><span>Album title (either order works)</span><input name="title" data-ocr="title" placeholder="Rumours"></label>' +
+        chipsHTML('ocrForm') +
+        '<div class="btns"><button class="btn" type="button" data-act="ocrCat">Search catalog #</button><button class="btn" type="button" data-act="ocrName">Search by name</button></div>' +
+      '</form>' +
+      '<div id="ocrOut" class="result"></div>' +
+    '</div>');
+}
+function ocrTakeFile(input){
+  var file = input.files && input.files[0]; if (!file) return;
+  var seq = ++OCR.seq;
+  if (OCR.url) { try { URL.revokeObjectURL(OCR.url); } catch (e) {} }
+  OCR.url = URL.createObjectURL(file); OCR.deg = 0; OCR.cats = []; OCR.words = []; OCR.next = 'artist';
+  input.value = '';
+  var work = $('#ocrWork'); if (!work) return;
+  work.hidden = false;
+  var pick = $('.ocr-pick-t'); if (pick) pick.textContent = 'Use a different photo';
+  var f = $('#ocrForm'); ['catno', 'artist', 'title'].forEach(function(n){ f.elements[n].value = ''; });
+  $('#ocrChips').innerHTML = ''; $('#ocrOut').innerHTML = ''; $('#ocrBox').hidden = true;
+  var im = new Image();
+  im.onload = function(){
+    if (seq !== OCR.seq) return;
+    OCR.img = im; $('#ocrPic').src = OCR.url;
+    ocrRead(null, seq);
+  };
+  im.onerror = function(){ if (seq === OCR.seq) ocrMsg('That photo couldn’t be opened. Try another one.'); };
+  ocrMsg('Opening the photo…', true);
+  im.src = OCR.url;
+}
+// box is in the photo's own pixels; null reads the whole photo
+function ocrRead(box, seq){
+  OCR.busy = true; OCR.onLog = ocrLogger;
+  ocrMsg(OCR.worker ? 'Reading the photo…' : 'Getting the text reader ready (first time only, about 7 MB)…', true);
+  var w;
+  return ocrWorker().then(function(wk){
+    w = wk;
+    return ocrBest(w, box, box ? '6' : '3', box ? 6 : 15);
+  }).then(function(best){
+    if (seq !== OCR.seq) return;
+    if (box) return best.r;
+    OCR.deg = best.d;
+    // a second, word-by-word pass picks up small print the first pass skips
+    return ocrLines(w, ocrCanvas(OCR.img, best.d, null), '11').then(function(r2){ return best.r.concat(r2); });
+  }).then(function(lines){
+    OCR.busy = false;
+    if (seq !== OCR.seq || !lines || !$('#ocrForm')) return;
+    ocrApply(lines, !!box);
+  }).catch(function(e){
+    OCR.busy = false;
+    if (seq !== OCR.seq) return;
+    ocrMsg(e && e.message === 'lib' || !navigator.onLine ? 'The text reader couldn’t load. It needs a connection the first time. Try again when you’re online.' : 'Something went wrong reading that photo. Try again, or drag a box around just the number.');
+  });
+}
+function ocrApply(lines, fromBox){
+  var cats = ocrCatsFrom(lines), words = ocrWordsFrom(lines, cats), f = $('#ocrForm');
+  function add(list, items){ items.slice().reverse().forEach(function(v){ var i = list.indexOf(v); if (i >= 0) list.splice(i, 1); if (fromBox) list.unshift(v); else list.push(v); }); }
+  add(OCR.cats, cats); add(OCR.words, words);
+  OCR.cats = OCR.cats.slice(0, 6); OCR.words = OCR.words.slice(0, 8);
+  var E = f.elements;
+  if (fromBox) {
+    if (cats.length) E.catno.value = cats[0];
+    if (words.length) { E[OCR.next].value = words[0]; OCR.next = OCR.next === 'artist' ? 'title' : 'artist'; }
+  } else {
+    if (cats[0] && !E.catno.value) E.catno.value = cats[0];
+    if (words[0] && !E.artist.value) E.artist.value = words[0];
+    if (words[1] && !E.title.value) E.title.value = words[1];
+    if (E.artist.value) OCR.next = E.title.value ? 'artist' : 'title';
+  }
+  ocrChips();
+  var got = cats.length || words.length;
+  if (fromBox) ocrMsg(got ? 'Read that part. Drag another box, or search below.' : 'Couldn’t make out that part. Try a slightly bigger box, or a closer photo.');
+  else ocrMsg(got ? 'Check what it read, fix anything by typing, then search. To read one spot, drag a box around it on the photo.' : 'Couldn’t read much from the whole photo. Drag a box around the catalog number or the name to read just that part.');
+}
+function ocrChips(){
+  var h = '';
+  function row(label, list, k){
+    if (!list.length) return '';
+    return '<p class="small muted ocr-lbl">' + label + '</p><div class="chips">' + list.map(function(v){ return '<button type="button" class="chip" data-act="ocrChip" data-k="' + k + '" data-v="' + esc(v) + '">' + esc(v) + '</button>'; }).join('') + '</div>';
+  }
+  h += row('Numbers it read (tap to use)', OCR.cats, 'cat') + row('Words it read (tap to use)', OCR.words, 'w');
+  $('#ocrChips').innerHTML = h;
+}
+function ocrBoxStart(e){
+  var wrap = $('#ocrPicWrap'); if (!wrap || !OCR.img || e.button > 0) return;
+  var r = wrap.getBoundingClientRect(), box = $('#ocrBox');
+  var x0 = e.clientX - r.left, y0 = e.clientY - r.top, cur = {x: x0, y: y0, w: 0, h: 0};
+  e.preventDefault();
+  try { wrap.setPointerCapture(e.pointerId); } catch (er) {}
+  function clampX(v){ return Math.max(0, Math.min(r.width, v)); } function clampY(v){ return Math.max(0, Math.min(r.height, v)); }
+  function move(ev){
+    var x1 = clampX(ev.clientX - r.left), y1 = clampY(ev.clientY - r.top);
+    cur = {x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0)};
+    box.hidden = false; box.style.left = cur.x + 'px'; box.style.top = cur.y + 'px'; box.style.width = cur.w + 'px'; box.style.height = cur.h + 'px';
+  }
+  function up(ev){
+    wrap.removeEventListener('pointermove', move); wrap.removeEventListener('pointerup', up); wrap.removeEventListener('pointercancel', up);
+    if (ev.type === 'pointercancel' || cur.w < 14 || cur.h < 10) { if (cur.w < 14 || cur.h < 10) box.hidden = true; return; }
+    if (OCR.busy) { toast('Still reading. Try the box again in a moment.'); return; }
+    var W = OCR.img.naturalWidth || OCR.img.width, H = OCR.img.naturalHeight || OCR.img.height, sx = W / r.width, sy = H / r.height;
+    // a little margin around the box helps the reader
+    var m = 6, nb = {x: Math.max(0, (cur.x - m) * sx), y: Math.max(0, (cur.y - m) * sy)};
+    nb.w = Math.min(W - nb.x, (cur.w + m * 2) * sx); nb.h = Math.min(H - nb.y, (cur.h + m * 2) * sy);
+    ocrRead(nb, OCR.seq);
+  }
+  wrap.addEventListener('pointermove', move); wrap.addEventListener('pointerup', up); wrap.addEventListener('pointercancel', up);
+}
+function ocrSearchCat(){
+  var f = $('#ocrForm'); if (!f) return;
+  var c = f.elements.catno.value.trim(); if (!catKey(c)) { toast('Type or tap a catalog number.'); return; }
+  var k = catKey(c), words = ocrTerms(f.elements.artist.value + ' ' + f.elements.title.value).split(' ').filter(function(x){ return x.length > 2; });
+  function hits(x){ var s = (x.artist + ' ' + x.title).toLowerCase(), n = 0; words.forEach(function(wd){ if (s.indexOf(wd) >= 0) n++; }); return n; }
+  OCR.last = 'cat';
+  lookupAndPick(OCR.target, catnoQuery(c, ''), {out: $('#ocrOut'), limit: 60, sort: function(list){
+    return list.slice().sort(function(x, y){ return (hits(y) - hits(x)) || ((catKey(y.catno) === k) - (catKey(x.catno) === k)) || (y.vinyl - x.vinyl) || (y.score - x.score); });
+  }}).then(function(){ ocrScrollOut(); });
+}
+function ocrSearchName(){
+  var f = $('#ocrForm'); if (!f) return;
+  var a = f.elements.artist.value.trim(), t = f.elements.title.value.trim();
+  if (!ocrTerms(a + ' ' + t)) { toast('Type or tap the artist or title.'); return; }
+  OCR.last = 'name';
+  var out = $('#ocrOut'), fl = {vinyl: FILT.vinyl, albums: FILT.albums}, seq = ++findSeq;
+  var terms = ocrTerms(a + ' ' + t).split(' ').filter(function(x){ return x.length > 1; });
+  out.innerHTML = '<p><span class="spinner"></span> <span class="mbwait">Looking it up…</span></p>';
+  ocrScrollOut();
+  mbFiltered(wordsQuery(a, t), fl, function(){ if (seq === findSeq) stillLooking(out); }).then(function(c){
+    if (seq !== findSeq || !$('#ocrOut')) return;
+    // the releases that use the most of the words read come first
+    var cover = function(x){ var s = ' ' + ocrTerms(x.artist + ' ' + x.title) + ' ', n = 0; terms.forEach(function(wd){ if (s.indexOf(' ' + wd + ' ') >= 0) n++; }); return n; };
+    c = dedupe(c).map(function(x, i){ return {x: x, i: i, n: cover(x)}; }).sort(function(p, q){ return (q.n - p.n) || (p.i - q.i); }).map(function(p){ return p.x; });
+    pickSheet(OCR.target, c, {out: out, filt: fl, group: true, keepOrder: true});
+  }).catch(function(e){
+    if (seq !== findSeq || !$('#ocrOut')) return;
+    out.innerHTML = '<p>' + mbFailText(e, ', or enter it by hand.') + '</p><button class="btn plain block" data-act="addHand" data-target="' + OCR.target + '">Enter by hand</button>';
+  });
+}
+function ocrScrollOut(){ var o = $('#ocrOut'); if (o && o.scrollIntoView) { try { o.scrollIntoView({behavior: 'smooth', block: 'start'}); } catch (e) {} } }
+
 function findSheet(target, artist, title){
   openSheet(head('Search by name') +
     '<form id="findForm" data-target="' + target + '" autocomplete="off">' +
@@ -903,7 +1207,7 @@ function pickSheet(target, cands, opts){
       var g = gs[gi[k]]; g.rows.push({y: c.year || '9999', h: row(c, i)});
       if (c.year && (!g.year || c.year < g.year)) g.year = c.year;
     });
-    gs.sort(function(a, b){ return (a.year || '9999').localeCompare(b.year || '9999') || a.title.localeCompare(b.title); });
+    if (!opts.keepOrder) gs.sort(function(a, b){ return (a.year || '9999').localeCompare(b.year || '9999') || a.title.localeCompare(b.title); });
     gs.forEach(function(g){ g.rows = g.rows.sort(function(a, b){ return a.y.localeCompare(b.y); }).map(function(r){ return r.h; }); });
     var pre = fn.replace('album ', '').trim(), noun = fn.indexOf('album') >= 0 ? 'album' : 'title';
     var gh = '<p class="small muted">' + gs.length + ' ' + (pre ? pre + ' ' : '') + noun + (gs.length === 1 ? '' : 's') + ', ' + cands.length + ' pressings. Tap one to pick your pressing.</p><ul class="list">' +
@@ -1193,6 +1497,14 @@ var ACT = {
   addScan: function(b){ var t = b.dataset.target; closeSheet(); openScanner(function(code){ lookupAndPick(t, barcodeQuery(code), {barcode: code}); }); },
   addFind: function(b){ findSheet(b.dataset.target); },
   addCat: function(b){ catSheet(b.dataset.target); },
+  addRead: function(b){ ocrSheet(b.dataset.target); },
+  ocrCat: function(){ ocrSearchCat(); },
+  ocrName: function(){ ocrSearchName(); },
+  ocrChip: function(b){
+    var f = $('#ocrForm'); if (!f) return;
+    if (b.dataset.k === 'cat') f.elements.catno.value = b.dataset.v;
+    else { f.elements[OCR.next].value = b.dataset.v; OCR.next = OCR.next === 'artist' ? 'title' : 'artist'; }
+  },
   setFmt: function(b){ FILT.vinyl = b.dataset.v === 'vinyl'; saveFilt(); syncChips(); refilter(b.dataset.form); },
   setAlb: function(b){ FILT.albums = !FILT.albums; saveFilt(); syncChips(); refilter(b.dataset.form); },
   addQuick: function(b){ quickSheet(b.dataset.target); },
@@ -1248,6 +1560,7 @@ function refilter(form){
   var f = $('#' + form); if (!f) return;
   if (form === 'findForm' && (f.elements.artist.value.trim() || f.elements.title.value.trim()) && $('#findOut').innerHTML) submitFind(f);
   if (form === 'quickForm' && f.elements.artist.value.trim() && $('#qaOut').innerHTML) submitQuick(f);
+  if (form === 'ocrForm' && $('#ocrOut').innerHTML) { if (OCR.last === 'name') ocrSearchName(); else if (OCR.last === 'cat') ocrSearchCat(); }
 }
 var findSeq = 0;
 function submitFind(f){
@@ -1269,6 +1582,7 @@ document.addEventListener('submit', function(e){
   else if (f.id === 'findForm') submitFind(f);
   else if (f.id === 'catForm') submitCat(f);
   else if (f.id === 'quickForm') submitQuick(f);
+  else if (f.id === 'ocrForm') { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); if (catKey(f.elements.catno.value)) ocrSearchCat(); else ocrSearchName(); }
   else if (f.id === 'digForm') { $('#digInput').blur(); runDig($('#digInput').value); }
   else if (f.id === 'scanTypeForm') {
     var d = digits($('#scanType').value);
@@ -1277,6 +1591,9 @@ document.addEventListener('submit', function(e){
   }
 });
 $('#crateSearch').addEventListener('input', renderCrate);
+document.addEventListener('change', function(e){ if (e.target.classList && e.target.classList.contains('ocr-file')) ocrTakeFile(e.target); });
+document.addEventListener('pointerdown', function(e){ if (e.target.closest && e.target.closest('#ocrPicWrap')) ocrBoxStart(e); });
+document.addEventListener('focusin', function(e){ var n = e.target.dataset && e.target.dataset.ocr; if (n) OCR.next = n; });
 $('#crateSort').addEventListener('change', function(){ try { localStorage.setItem(KEY + '-sort', this.value); } catch (e) {} renderCrate(); });
 $('#wantSearch').addEventListener('input', renderWants);
 $('#restoreFile').addEventListener('change', function(){
