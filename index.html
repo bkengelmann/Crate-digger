@@ -379,7 +379,7 @@ details.grp > .list{margin-top:10px}
 <script>
 (function(){
 'use strict';
-var VERSION = '2026-12-01c';
+var VERSION = '2026-12-01d';
 var KEY = 'crate-digger-v1';
 var MB = 'https://musicbrainz.org/ws/2/release/';
 var MB_RG = 'https://musicbrainz.org/ws/2/release-group/';
@@ -900,10 +900,11 @@ function pickSheet(target, cands, opts){
     cands.forEach(function(c, i){
       var k = c.rgid || norm(c.title);
       if (!(k in gi)) { gi[k] = gs.length; gs.push({title: c.title, year: '', rows: []}); }
-      var g = gs[gi[k]]; g.rows.push(row(c, i));
+      var g = gs[gi[k]]; g.rows.push({y: c.year || '9999', h: row(c, i)});
       if (c.year && (!g.year || c.year < g.year)) g.year = c.year;
     });
     gs.sort(function(a, b){ return (a.year || '9999').localeCompare(b.year || '9999') || a.title.localeCompare(b.title); });
+    gs.forEach(function(g){ g.rows = g.rows.sort(function(a, b){ return a.y.localeCompare(b.y); }).map(function(r){ return r.h; }); });
     var pre = fn.replace('album ', '').trim(), noun = fn.indexOf('album') >= 0 ? 'album' : 'title';
     var gh = '<p class="small muted">' + gs.length + ' ' + (pre ? pre + ' ' : '') + noun + (gs.length === 1 ? '' : 's') + ', ' + cands.length + ' pressings. Tap one to pick your pressing.</p><ul class="list">' +
       gs.map(function(g){
