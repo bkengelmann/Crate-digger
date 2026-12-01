@@ -197,6 +197,14 @@ details summary{cursor:pointer;font-weight:800;color:var(--teal-d);margin-top:10
 .menu-ico{width:44px;height:44px;flex:0 0 auto;border-radius:10px;display:grid;place-items:center;background:var(--teal);color:#fbf3e2}
 .menu-ico.r{background:var(--rust)}.menu-ico.m{background:var(--mustard);color:var(--ink)}
 .menu-ico svg{width:24px;height:24px}
+details.grp{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:10px 12px}
+details.grp summary{margin:0;color:var(--ink);display:flex;flex-direction:column;gap:2px;list-style:none}
+details.grp summary::-webkit-details-marker{display:none}
+details.grp summary .grp-t{font-weight:800;font-size:17px}
+details.grp summary small{font-weight:600;color:var(--ink2)}
+details.grp summary small:after{content:" \25be";color:var(--teal-d)}
+details.grp[open] summary small:after{content:" \25b4"}
+details.grp > .list{margin-top:10px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 12px}
 .chip{font:inherit;font-weight:700;font-size:14px;min-height:36px;padding:6px 14px;border-radius:999px;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 .chip[aria-pressed="true"]{background:var(--teal);border-color:var(--teal);color:#fbf3e2}
@@ -371,7 +379,7 @@ details summary{cursor:pointer;font-weight:800;color:var(--teal-d);margin-top:10
 <script>
 (function(){
 'use strict';
-var VERSION = '2026-12-01b';
+var VERSION = '2026-12-01c';
 var KEY = 'crate-digger-v1';
 var MB = 'https://musicbrainz.org/ws/2/release/';
 var MB_RG = 'https://musicbrainz.org/ws/2/release-group/';
@@ -581,7 +589,7 @@ function keepRel(c, f){ return (!f.vinyl || c.vinyl) && (!f.albums || !c.ptype |
 function dedupe(list){
   var seen = {};
   return list.filter(function(c){
-    var k = [norm(c.artist), norm(c.title), c.year, c.country, norm(c.label), catKey(c.catno), norm(c.format), c.barcode].join('|');
+    var k = [norm(c.artist), norm(c.title), c.year, c.country, norm(c.label), catKey(c.catno || c.barcode), norm(c.format)].join('|');
     if (seen[k]) return false; seen[k] = 1; return true;
   });
 }
@@ -632,7 +640,7 @@ function nameQuery(artist, title){
   if (artist) p.push('artist:"' + luceneSafe(artist) + '"');
   return p.join(' AND ');
 }
-function candLine(c){ return [c.year, c.country, c.label, c.catno, c.format].filter(Boolean).join(' · '); }
+function candLine(c){ return [c.year, c.country, c.label, c.catno || c.barcode, c.format].filter(Boolean).join(' · '); }
 
 /* ---------- tabs ---------- */
 var tab = 'crate';
@@ -887,6 +895,25 @@ function pickSheet(target, cands, opts){
   var nv = 0; cands.forEach(function(c){ if (c.vinyl) nv++; });
   var hideRest = !opts.barcode && !opts.sort && !(opts.filt && opts.filt.vinyl) && nv > 0 && nv < cands.length;
   var fn = opts.filt ? filtNote(opts.filt) : '';
+  if (opts.group && cands.length > 1) {
+    var gs = [], gi = {};
+    cands.forEach(function(c, i){
+      var k = c.rgid || norm(c.title);
+      if (!(k in gi)) { gi[k] = gs.length; gs.push({title: c.title, year: '', rows: []}); }
+      var g = gs[gi[k]]; g.rows.push(row(c, i));
+      if (c.year && (!g.year || c.year < g.year)) g.year = c.year;
+    });
+    gs.sort(function(a, b){ return (a.year || '9999').localeCompare(b.year || '9999') || a.title.localeCompare(b.title); });
+    var pre = fn.replace('album ', '').trim(), noun = fn.indexOf('album') >= 0 ? 'album' : 'title';
+    var gh = '<p class="small muted">' + gs.length + ' ' + (pre ? pre + ' ' : '') + noun + (gs.length === 1 ? '' : 's') + ', ' + cands.length + ' pressings. Tap one to pick your pressing.</p><ul class="list">' +
+      gs.map(function(g){
+        if (g.rows.length === 1) return g.rows[0];
+        return '<li><details class="grp"><summary><span class="grp-t">' + esc(g.title) + '</span><small>' + (g.year ? esc(g.year) + ' \u00b7 ' : '') + g.rows.length + ' pressings</small></summary><ul class="list">' + g.rows.join('') + '</ul></details></li>';
+      }).join('') + '</ul>';
+    gh += '<div class="btns"><button class="btn plain" data-act="addHand" data-target="' + target + '">Enter by hand</button></div>';
+    if (opts.out) opts.out.innerHTML = gh; else openSheet(head(t) + gh);
+    return;
+  }
   var html = cands.length ?
     '<p class="small muted">' + (opts.barcode ? cands.length + ' releases share barcode ' + esc(opts.barcode) + '.' : (hideRest ? nv + ' vinyl release' + (nv === 1 ? '' : 's') + ' found.' : cands.length + ' ' + fn + 'release' + (cands.length === 1 ? '' : 's') + ' found.')) + ' Check the label and catalog number on your copy.</p><ul class="list">' +
     cands.map(function(c, i){ return (!hideRest || c.vinyl) ? row(c, i) : ''; }).join('') + '</ul>' +
@@ -1229,7 +1256,7 @@ function submitFind(f){
   out.innerHTML = '<p><span class="spinner"></span> <span class="mbwait">Looking it up\u2026</span></p>';
   mbFiltered(nameQuery(a, t), fl, function(){ if (seq === findSeq) stillLooking(out); }).then(function(c){
     if (seq !== findSeq || !$('#findOut')) return;
-    pickSheet(target, dedupe(c), {out: out, filt: fl});
+    pickSheet(target, dedupe(c), {out: out, filt: fl, group: !t});
   }).catch(function(e){
     if (seq !== findSeq || !$('#findOut')) return;
     out.innerHTML = '<p>' + mbFailText(e, ', or enter it by hand.') + '</p><button class="btn plain block" data-act="addHand" data-target="' + target + '">Enter by hand</button>';
