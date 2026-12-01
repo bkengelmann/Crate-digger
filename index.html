@@ -1156,7 +1156,11 @@ function ocrSearchName(){
     if (seq !== findSeq || !$('#ocrOut')) return;
     // the releases that use the most of the words read come first
     var cover = function(x){ var s = ' ' + ocrTerms(x.artist + ' ' + x.title) + ' ', n = 0; terms.forEach(function(wd){ if (s.indexOf(' ' + wd + ' ') >= 0) n++; }); return n; };
-    c = dedupe(c).map(function(x, i){ return {x: x, i: i, n: cover(x)}; }).sort(function(p, q){ return (q.n - p.n) || (p.i - q.i); }).map(function(p){ return p.x; });
+    var sc = dedupe(c).map(function(x, i){ return {x: x, i: i, n: cover(x)}; }), top = 0;
+    sc.forEach(function(p){ if (p.n > top) top = p.n; });
+    // drop the long tail that shares only one word, like other artists named Mac
+    if (top >= 3) sc = sc.filter(function(p){ return p.n >= top - 1; });
+    c = sc.sort(function(p, q){ return (q.n - p.n) || (p.i - q.i); }).map(function(p){ return p.x; });
     pickSheet(OCR.target, c, {out: out, filt: fl, group: true, keepOrder: true});
   }).catch(function(e){
     if (seq !== findSeq || !$('#ocrOut')) return;
