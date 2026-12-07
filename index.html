@@ -265,7 +265,7 @@ details.grp > .list{margin-top:10px}
 #opener .spin{transform-origin:0 0}
 #opener .arm{transform-origin:0 0;transform:rotate(0deg)}
 #opener.play .rec{animation:cd-rec 900ms 60ms forwards}
-#opener.play .sleeve{animation:cd-sleeve 380ms 520ms ease-in forwards}
+#opener.play .sleeve{animation:cd-sleeve 280ms 380ms ease-in forwards}
 #opener.play .spin{animation:cd-spin 1.8s 820ms linear infinite}
 #opener.play .arm{animation:cd-arm 380ms 790ms cubic-bezier(.4,0,.3,1) forwards}
 #opener.play .word{animation:cd-word 500ms 1250ms ease-out forwards}
@@ -275,7 +275,7 @@ details.grp > .list{margin-top:10px}
   73%{transform:translate(108px,152px) scale(1)}
   80%{transform:translate(108px,151px) scale(.975)}
   88%,100%{transform:translate(108px,152px) scale(1)}}
-@keyframes cd-sleeve{to{opacity:0;transform:translate(-24px,-6px) rotate(-6deg)}}
+@keyframes cd-sleeve{to{opacity:0;transform:translate(-50px,-16px) rotate(-10deg)}}
 @keyframes cd-spin{to{transform:rotate(360deg)}}
 @keyframes cd-arm{0%{transform:rotate(0deg)}70%{transform:rotate(31deg)}100%{transform:rotate(30deg)}}
 @keyframes cd-word{to{opacity:1;transform:none}}
@@ -545,7 +545,7 @@ details.grp > .list{margin-top:10px}
 <script>
 (function(){
 'use strict';
-var VERSION = '2026-12-07';
+var VERSION = '2026-12-07b';
 var KEY = 'crate-digger-v1';
 var MB = 'https://musicbrainz.org/ws/2/release/';
 var MB_RG = 'https://musicbrainz.org/ws/2/release-group/';
