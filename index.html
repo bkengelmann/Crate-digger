@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Crate Digger</title>
 <meta name="description" content="Log your records by barcode, check what you own in the store, and keep a want list.">
 <meta name="theme-color" content="#b8461b">
@@ -280,6 +280,7 @@ details.grp > .list{margin-top:10px}
 @keyframes cd-arm{0%{transform:rotate(0deg)}70%{transform:rotate(31deg)}100%{transform:rotate(30deg)}}
 @keyframes cd-word{to{opacity:1;transform:none}}
 @media (prefers-reduced-motion: reduce){#opener{display:none!important}}
+html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 </style>
 </head>
 <body>
@@ -545,7 +546,7 @@ details.grp > .list{margin-top:10px}
 <script>
 (function(){
 'use strict';
-var VERSION = '2026-12-07b';
+var VERSION = '2026-12-07c';
 var KEY = 'crate-digger-v1';
 var MB = 'https://musicbrainz.org/ws/2/release/';
 var MB_RG = 'https://musicbrainz.org/ws/2/release-group/';
@@ -1773,6 +1774,15 @@ if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|c
 }
 window.__crate = {state: function(){ return S; }, runDig: runDig, version: VERSION, validGTIN: validGTIN, barcodeQuery: barcodeQuery, fromMB: fromMB};
 })();
+</script>
+<script>
+// No zooming on iPhone: block pinch and double tap. A quick second tap on a button still counts as a tap.
+document.addEventListener("gesturestart", function (e) { e.preventDefault(); }, { passive: false });
+document.addEventListener("dblclick", function (e) { e.preventDefault(); }, { passive: false });
+(function () { var last = 0; document.addEventListener("touchend", function (e) {
+  var now = Date.now(), b = e.target.closest && e.target.closest("button");
+  if (b && !b.disabled && now - last < 350 && e.cancelable) { e.preventDefault(); b.click(); }
+  last = now; }, { passive: false }); })();
 </script>
 </body>
 </html>
