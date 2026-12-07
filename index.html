@@ -252,9 +252,168 @@ details.grp > .list{margin-top:10px}
 .foot a,.panel a{color:var(--teal-d)}
 .item.wrap .it small{white-space:normal}
 @media (max-width:360px){ .row3{grid-template-columns:1fr 1fr} .logo{font-size:23px} }
+/* ---------- opener: a record slides out of its sleeve onto the platter ---------- */
+#opener{position:fixed;inset:0;z-index:100;background:#2a1a10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+  touch-action:manipulation;cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#opener.out{opacity:0;transition:opacity 420ms ease;pointer-events:none}
+#opener.skip{opacity:0;transition:opacity 220ms ease;pointer-events:none}
+#opener svg{width:min(76vmin,19rem);height:auto;display:block;overflow:visible}
+#opener .word{margin:0;font-family:var(--display);font-size:2.4rem;line-height:1.1;color:var(--mustard);text-shadow:3px 3px 0 var(--rust-d);opacity:0;transform:translateY(8px)}
+#opener .hint{margin:0;font:600 15px/1.2 var(--body);letter-spacing:.05em;color:#c9ae8a;transition:opacity 300ms ease}
+#opener.play .hint{opacity:0}
+#opener .rec{transform-origin:0 0;transform:translate(68px,54px)}
+#opener .spin{transform-origin:0 0}
+#opener .arm{transform-origin:0 0;transform:rotate(0deg)}
+#opener.play .rec{animation:cd-rec 900ms 60ms forwards}
+#opener.play .sleeve{animation:cd-sleeve 380ms 520ms ease-in forwards}
+#opener.play .spin{animation:cd-spin 1.8s 820ms linear infinite}
+#opener.play .arm{animation:cd-arm 380ms 790ms cubic-bezier(.4,0,.3,1) forwards}
+#opener.play .word{animation:cd-word 500ms 1250ms ease-out forwards}
+@keyframes cd-rec{
+  0%{transform:translate(68px,54px);animation-timing-function:cubic-bezier(.3,0,.3,1)}
+  58%{transform:translate(132px,50px);animation-timing-function:cubic-bezier(.5,0,.9,.6)}
+  73%{transform:translate(108px,152px) scale(1)}
+  80%{transform:translate(108px,151px) scale(.975)}
+  88%,100%{transform:translate(108px,152px) scale(1)}}
+@keyframes cd-sleeve{to{opacity:0;transform:translate(-24px,-6px) rotate(-6deg)}}
+@keyframes cd-spin{to{transform:rotate(360deg)}}
+@keyframes cd-arm{0%{transform:rotate(0deg)}70%{transform:rotate(31deg)}100%{transform:rotate(30deg)}}
+@keyframes cd-word{to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){#opener{display:none!important}}
 </style>
 </head>
 <body>
+<div id="opener" aria-hidden="true">
+  <svg viewBox="0 0 220 230">
+    <rect x="28" y="82" width="174" height="140" rx="10" fill="#4a3322" stroke="#6b4c33" stroke-width="2"/>
+    <circle cx="108" cy="152" r="57" fill="#120c08"/>
+    <circle cx="108" cy="152" r="52" fill="none" stroke="#2c2119" stroke-width="1.2"/>
+    <circle cx="108" cy="152" r="2.6" fill="#c8b597"/>
+    <circle cx="190" cy="206" r="5" fill="#2a1a10" stroke="#8a6a4c" stroke-width="1.5"/>
+    <g class="rec">
+      <g class="spin">
+        <circle r="46" fill="#0d0907"/>
+        <circle r="41" fill="none" stroke="#2e231b" stroke-width="0.8"/>
+        <circle r="35" fill="none" stroke="#2e231b" stroke-width="0.8"/>
+        <circle r="29" fill="none" stroke="#2e231b" stroke-width="0.8"/>
+        <path d="M-30 -30 A42 42 0 0 1 10 -41" fill="none" stroke="#5a4a3e" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
+        <circle r="16" fill="#e2a42e"/>
+        <path d="M-12 -4 A13 13 0 0 1 4 -12.5 L2.5 -7 A8 8 0 0 0 -7 -2 Z" fill="#b8461b"/>
+        <circle r="1.8" fill="#0d0907"/>
+      </g>
+    </g>
+    <g class="sleeve">
+      <rect x="22" y="8" width="92" height="92" rx="2" fill="#b8461b"/>
+      <rect x="22" y="68" width="92" height="7" fill="#e2a42e"/>
+      <rect x="22" y="77" width="92" height="7" fill="#2c6c65"/>
+      <rect x="22" y="86" width="92" height="7" fill="#7d3557"/>
+      <circle cx="68" cy="38" r="17" fill="none" stroke="#f1e3c6" stroke-width="2.4" opacity="0.85"/>
+      <circle cx="68" cy="38" r="5" fill="#f1e3c6" opacity="0.85"/>
+    </g>
+    <g transform="translate(178 102)">
+      <circle r="9" fill="#6e5a47"/>
+      <g class="arm">
+        <circle cy="-12" r="5.5" fill="#8a7560"/>
+        <path d="M0 -8 L4 84" stroke="#ddd0b8" stroke-width="3.4" stroke-linecap="round"/>
+        <rect x="-1" y="80" width="10" height="13" rx="1.5" fill="#ddd0b8" transform="rotate(-8 4 86)"/>
+      </g>
+      <circle r="3" fill="#c8b597"/>
+    </g>
+  </svg>
+  <p class="word">Crate Digger</p>
+  <p class="hint">Tap to drop the needle</p>
+</div>
+<script>
+// Opener: a tap starts it (iPhones only play sound after a tap), about 2 s, a second tap skips.
+// Skipped for reduced motion and when the page reloads itself. Sound is made on the fly, follows the silent switch.
+(function () {
+  var o = document.getElementById('opener'); if (!o) return;
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var nav = null; try { nav = performance.getEntriesByType('navigation')[0]; } catch (e) {}
+  if (reduce || (nav && nav.type === 'reload')) { o.remove(); return; }
+  // Shared sound pieces, built from noise and tones, no recordings.
+  var NOISE = null;
+  function noise(c) {
+    if (NOISE && NOISE.sampleRate === c.sampleRate) return NOISE;
+    var b = c.createBuffer(1, c.sampleRate, c.sampleRate), d = b.getChannelData(0);
+    for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return (NOISE = b);
+  }
+  function env(c, t, peak, att, dur) {
+    var g = c.createGain(); g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(peak, t + att);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + att + dur); return g;
+  }
+  function hiss(c, out, t, o) { // o: dur, f, q, type, peak, att, f2
+    var s = c.createBufferSource(); s.buffer = noise(c);
+    var f = c.createBiquadFilter(); f.type = o.type || 'bandpass'; f.frequency.setValueAtTime(o.f, t); f.Q.value = o.q || 1;
+    if (o.f2) f.frequency.exponentialRampToValueAtTime(o.f2, t + (o.att || 0.002) + o.dur);
+    var g = env(c, t, o.peak, o.att || 0.002, o.dur);
+    s.connect(f); f.connect(g); g.connect(out);
+    s.start(t, Math.random() * 0.4, (o.att || 0.002) + o.dur + 0.05);
+  }
+  function tone(c, out, t, o) { // o: f, f2, dur, peak, att, type
+    var s = c.createOscillator(); s.type = o.type || 'sine'; s.frequency.setValueAtTime(o.f, t);
+    if (o.f2) s.frequency.exponentialRampToValueAtTime(o.f2, t + (o.att || 0.003) + o.dur);
+    var g = env(c, t, o.peak, o.att || 0.003, o.dur);
+    s.connect(g); g.connect(out); s.start(t); s.stop(t + (o.att || 0.003) + o.dur + 0.05);
+  }
+  var LENGTH = 2150;
+  function PLAY() { return []; }
+  function SOUND(c, out, t) {
+    // The record slides out of the paper sleeve.
+    hiss(c, out, t + 0.08, { dur: 0.48, f: 700, f2: 2200, q: 0.9, peak: 0.17, att: 0.12 });
+    hiss(c, out, t + 0.1, { dur: 0.42, f: 4500, type: 'highpass', q: 0.6, peak: 0.025, att: 0.1 });
+    // It lands on the platter, with a small bounce.
+    tone(c, out, t + 0.72, { f: 95, f2: 55, dur: 0.22, peak: 0.45, att: 0.003 });
+    hiss(c, out, t + 0.72, { dur: 0.07, f: 520, type: 'lowpass', q: 0.7, peak: 0.3 });
+    tone(c, out, t + 0.81, { f: 90, f2: 60, dur: 0.08, peak: 0.12, att: 0.003 });
+    // The motor comes up to speed.
+    tone(c, out, t + 0.85, { f: 48, f2: 58, dur: 1.1, peak: 0.035, att: 0.25 });
+    // The needle drops: a thump and a click, then surface noise and crackle.
+    tone(c, out, t + 1.15, { f: 72, f2: 46, dur: 0.14, peak: 0.5, att: 0.002 });
+    hiss(c, out, t + 1.15, { dur: 0.015, f: 2500, type: 'highpass', q: 0.7, peak: 0.35, att: 0.0008 });
+    hiss(c, out, t + 1.16, { dur: 0.8, f: 3000, q: 0.5, peak: 0.035, att: 0.02 });
+    for (var i = 0; i < 14; i++) {
+      hiss(c, out, t + 1.18 + Math.random() * 0.75, { dur: 0.003 + Math.random() * 0.006, f: 1500 + Math.random() * 4000, q: 1.5, peak: 0.08 + Math.random() * 0.25, att: 0.0005 });
+    }
+  }
+  try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) {}
+  var ctx = null, out = null, playing = false, gone = false, anims = [];
+  function startAudio() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      ctx = new AC(); if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
+      out = ctx.createGain(); out.gain.value = 0.85;
+      var comp = ctx.createDynamicsCompressor(); out.connect(comp); comp.connect(ctx.destination);
+      SOUND(ctx, out, ctx.currentTime + 0.03);
+    } catch (e) { ctx = null; }
+  }
+  function end(fast) {
+    if (gone) return; gone = true;
+    try { if (out) out.gain.setTargetAtTime(0, ctx.currentTime, fast ? 0.03 : 0.12); } catch (e) {}
+    o.classList.add(fast ? 'skip' : 'out');
+    setTimeout(function () {
+      anims.forEach(function (a) { try { a.cancel(); } catch (e) {} });
+      o.remove(); document.removeEventListener('keydown', key);
+      if (ctx && ctx.close) setTimeout(function () { try { ctx.close(); } catch (e) {} }, 500);
+    }, fast ? 260 : 460);
+  }
+  function tap(e) {
+    if (e && e.cancelable) e.preventDefault();
+    if (gone) return;
+    if (playing) return end(true);
+    playing = true; o.classList.add('play');
+    startAudio();
+    try { anims = PLAY(o) || []; } catch (err) {}
+    setTimeout(function () { end(false); }, LENGTH);
+  }
+  function key(e) { if (e.key === 'Tab') return; tap(); }
+  o.addEventListener('touchend', tap, { passive: false });
+  o.addEventListener('click', tap);
+  document.addEventListener('keydown', key);
+})();
+</script>
 <header class="top">
   <div class="top-row">
     <h1 class="logo">Crate Digger<small id="subTitle">Your record collection</small></h1>
@@ -386,7 +545,7 @@ details.grp > .list{margin-top:10px}
 <script>
 (function(){
 'use strict';
-var VERSION = '2026-12-02';
+var VERSION = '2026-12-07';
 var KEY = 'crate-digger-v1';
 var MB = 'https://musicbrainz.org/ws/2/release/';
 var MB_RG = 'https://musicbrainz.org/ws/2/release-group/';
